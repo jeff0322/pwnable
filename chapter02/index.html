@@ -1,0 +1,665 @@
+<!DOCTYPE html><html lang="ko" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar class="astro-bguv2lll"> <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>2주차: 컴퓨터는 어떻게 프로그램을 실행하는가 - CPU·레지스터·메모리 개념 | 포너블 기초자료</title><link rel="canonical" href="https://jeff0322.github.io/pwnable/chapter02/"/><link rel="sitemap" href="/pwnable/sitemap-index.xml"/><script type="module" src="/pwnable/mermaid-init.js"></script><script type="module" src="/pwnable/toc-toggle.js"></script><link rel="shortcut icon" href="/pwnable/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v5.18.1"/><meta name="generator" content="Starlight v0.34.8"/><meta property="og:title" content="2주차: 컴퓨터는 어떻게 프로그램을 실행하는가 - CPU·레지스터·메모리 개념"/><meta property="og:type" content="article"/><meta property="og:url" content="https://jeff0322.github.io/pwnable/chapter02/"/><meta property="og:locale" content="ko"/><meta property="og:description"/><meta property="og:site_name" content="포너블 기초자료"/><meta name="twitter:card" content="summary_large_image"/><script>
+	window.StarlightThemeProvider = (() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+		return {
+			updatePickers(theme = storedTheme || 'auto') {
+				document.querySelectorAll('starlight-theme-select').forEach((picker) => {
+					const select = picker.querySelector('select');
+					if (select) select.value = theme;
+					/** @type {HTMLTemplateElement | null} */
+					const tmpl = document.querySelector(`#theme-icons`);
+					const newIcon = tmpl && tmpl.content.querySelector('.' + theme);
+					if (newIcon) {
+						const oldIcon = picker.querySelector('svg.label-icon');
+						if (oldIcon) {
+							oldIcon.replaceChildren(...newIcon.cloneNode(true).childNodes);
+						}
+					}
+				});
+			},
+		};
+	})();
+</script><template id="theme-icons"><svg aria-hidden="true" class="light astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg aria-hidden="true" class="dark astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg aria-hidden="true" class="auto astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></template><link rel="stylesheet" href="/pwnable/_astro/print.DNXP8c50.css" media="print"><link rel="stylesheet" href="/pwnable/_astro/index.BhkyVLz7.css"><script type="module" src="/pwnable/_astro/page.B1D-nYk3.js"></script></head> <body class="astro-bguv2lll"> <a href="#_top" class="astro-7q3lir66">콘텐츠로 이동</a>  <div class="page sl-flex astro-vrdttmbt"> <header class="header astro-vrdttmbt"><div class="header astro-kmkmnagf"> <div class="title-wrapper sl-flex astro-kmkmnagf"> <a href="/pwnable/" class="site-title sl-flex astro-m46x6ez3">  <span class="astro-m46x6ez3" translate="no"> 포너블 기초자료 </span> </a>  </div> <div class="sl-flex print:hidden astro-kmkmnagf"> <site-search class="astro-kmkmnagf astro-v37mnknz" data-translations="{&#34;placeholder&#34;:&#34;검색&#34;}"> <button data-open-modal disabled aria-label="검색" aria-keyshortcuts="Control+K" class="astro-v37mnknz"> <svg aria-hidden="true" class="astro-v37mnknz astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg> <span class="sl-hidden md:sl-block astro-v37mnknz" aria-hidden="true">검색</span> <kbd class="sl-hidden md:sl-flex astro-v37mnknz" style="display: none;"> <kbd class="astro-v37mnknz">Ctrl</kbd><kbd class="astro-v37mnknz">K</kbd> </kbd> </button> <dialog style="padding:0" aria-label="검색" class="astro-v37mnknz"> <div class="dialog-frame sl-flex astro-v37mnknz">  <button data-close-modal class="sl-flex md:sl-hidden astro-v37mnknz"> 취소 </button> <div class="search-container astro-v37mnknz"> <div id="starlight__search" class="astro-v37mnknz"></div> </div> </div> </dialog> </site-search>  <script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script> <script type="module" src="/pwnable/_astro/Search.astro_astro_type_script_index_0_lang.WYG7IwSm.js"></script>   </div> <div class="sl-hidden md:sl-flex print:hidden right-group astro-kmkmnagf"> <div class="sl-flex social-icons astro-kmkmnagf">  </div> <starlight-theme-select>  <label style="--sl-select-width: 6.25em" class="astro-4yphtoen"> <span class="sr-only astro-4yphtoen">테마 선택</span> <svg aria-hidden="true" class="icon label-icon astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg> <select value="auto" autocomplete="off" class="astro-4yphtoen"> <option value="dark" class="astro-4yphtoen">어두운 테마</option><option value="light" class="astro-4yphtoen">밝은 테마</option><option value="auto" selected class="astro-4yphtoen">자동</option> </select> <svg aria-hidden="true" class="icon caret astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg> </label>  </starlight-theme-select>  <script>
+	StarlightThemeProvider.updatePickers();
+</script> <script type="module">const r="starlight-theme",o=e=>e==="auto"||e==="dark"||e==="light"?e:"auto",c=()=>o(typeof localStorage<"u"&&localStorage.getItem(r));function n(e){typeof localStorage<"u"&&localStorage.setItem(r,e==="light"||e==="dark"?e:"")}const l=()=>matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";function t(e){StarlightThemeProvider.updatePickers(e),document.documentElement.dataset.theme=e==="auto"?l():e,n(e)}matchMedia("(prefers-color-scheme: light)").addEventListener("change",()=>{c()==="auto"&&t("auto")});class s extends HTMLElement{constructor(){super(),t(c()),this.querySelector("select")?.addEventListener("change",a=>{a.currentTarget instanceof HTMLSelectElement&&t(o(a.currentTarget.value))})}}customElements.define("starlight-theme-select",s);</script> <script type="module">class s extends HTMLElement{constructor(){super();const e=this.querySelector("select");e&&(e.addEventListener("change",t=>{t.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=t.currentTarget.value)}),window.addEventListener("pageshow",t=>{if(!t.persisted)return;const n=e.querySelector("option[selected]")?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}}customElements.define("starlight-lang-select",s);</script> </div> </div> </header> <nav class="sidebar print:hidden astro-vrdttmbt" aria-label="메인"> <starlight-menu-button class="print:hidden astro-jif73yzw"> <button aria-expanded="false" aria-label="메뉴" aria-controls="starlight__sidebar" class="sl-flex md:sl-hidden astro-jif73yzw"> <svg aria-hidden="true" class="open-menu astro-jif73yzw astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg> <svg aria-hidden="true" class="close-menu astro-jif73yzw astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg> </button> </starlight-menu-button> <script type="module">class s extends HTMLElement{constructor(){super(),this.btn=this.querySelector("button"),this.btn.addEventListener("click",()=>this.toggleExpanded());const t=this.closest("nav");t&&t.addEventListener("keyup",e=>this.closeOnEscape(e))}setExpanded(t){this.setAttribute("aria-expanded",String(t)),document.body.toggleAttribute("data-mobile-menu-expanded",t)}toggleExpanded(){this.setExpanded(this.getAttribute("aria-expanded")!=="true")}closeOnEscape(t){t.code==="Escape"&&(this.setExpanded(!1),this.btn.focus())}}customElements.define("starlight-menu-button",s);</script>   <div id="starlight__sidebar" class="sidebar-pane astro-vrdttmbt"> <div class="sidebar-content sl-flex astro-vrdttmbt"> <sl-sidebar-state-persist data-hash="09zz56v" class="astro-kku4brbg"> <script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script>  <ul class="top-level astro-3ii7xxms"> <li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="0"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 1. 포너블 시작하기 - 환경 구축과 컴퓨터의 기초</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter01/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">1주차: 포너블의 세계로 - WSL 환경 구축과 첫 바이너리 실행</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter02/" aria-current="page" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">2주차: 컴퓨터는 어떻게 프로그램을 실행하는가 - CPU·레지스터·메모리 개념</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter03/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">3주차: 프로세스 메모리 지도 - 스택·힙·코드 영역 탐험</span>  </a> </li> </ul>  </details> </li><li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="1"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 2. 기계의 언어 배우기 - 어셈블리와 디버깅</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter04/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">4주차: 어셈블리 읽기 - mov·add·jmp로 해석하는 기계어</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter05/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">5주차: 어셈블리 쓰기 - 함수 호출과 스택 프레임 직접 만들기</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter06/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">6주차: GDB와 pwndbg로 바이너리 X-ray 촬영하기</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter07/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">7주차: pwntools 기초 - 익스플로잇 자동화의 첫걸음</span>  </a> </li> </ul>  </details> </li><li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="2"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 3. 스택을 부수다 - Buffer Overflow와 보호기법 우회</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter08/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">8주차: 셸코드 작성 - 내 손으로 만드는 /bin/sh 실행 코드</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter09/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">9주차: Stack Buffer Overflow - return address를 장악하라</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter10/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">10주차: Stack Canary - 스택의 경비병과 그 빈틈</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter11/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">11주차: Return Oriented Programming - 가젯으로 쌓아올리는 공격 체인</span>  </a> </li> </ul>  </details> </li><li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="3"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 4. 더 넓은 취약점의 세계 - 입문자를 위한 다양한 버그</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter12/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">12주차: Out-Of-Bounds와 자료형의 함정 - 인덱스 하나가 만드는 재앙</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter13/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">13주차: Command Injection과 경로 조작 - 바이너리 너머 시스템 공격</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter14/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">14주차: Use-After-Free와 Double Free - 해제된 메모리의 유령</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter15/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">15주차: Format String Bug와 종합 CTF - 한 학기를 증명하는 실전</span>  </a> </li> </ul>  </details> </li> </ul>   <script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script> </sl-sidebar-state-persist>  <div class="md:sl-hidden"> <div class="mobile-preferences sl-flex astro-wu23bvmt"> <div class="social-icons astro-wu23bvmt">  </div> <starlight-theme-select>  <label style="--sl-select-width: 6.25em" class="astro-4yphtoen"> <span class="sr-only astro-4yphtoen">테마 선택</span> <svg aria-hidden="true" class="icon label-icon astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg> <select value="auto" autocomplete="off" class="astro-4yphtoen"> <option value="dark" class="astro-4yphtoen">어두운 테마</option><option value="light" class="astro-4yphtoen">밝은 테마</option><option value="auto" selected class="astro-4yphtoen">자동</option> </select> <svg aria-hidden="true" class="icon caret astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg> </label>  </starlight-theme-select>  <script>
+	StarlightThemeProvider.updatePickers();
+</script>   </div>  </div> </div> </div> </nav> <div class="main-frame astro-vrdttmbt">  <script type="module">const a=document.getElementById("starlight__sidebar"),n=a?.querySelector("sl-sidebar-state-persist"),o="sl-sidebar-state",i=()=>{let t=[];const e=n?.dataset.hash||"";try{const s=sessionStorage.getItem(o),r=JSON.parse(s||"{}");Array.isArray(r.open)&&r.hash===e&&(t=r.open)}catch{}return{hash:e,open:t,scroll:a?.scrollTop||0}},c=t=>{try{sessionStorage.setItem(o,JSON.stringify(t))}catch{}},d=()=>c(i()),l=(t,e)=>{const s=i();s.open[e]=t,c(s)};n?.addEventListener("click",t=>{if(!(t.target instanceof Element))return;const e=t.target.closest("summary")?.closest("details");if(!e)return;const s=e.querySelector("sl-sidebar-restore"),r=parseInt(s?.dataset.index||"");isNaN(r)||l(!e.open,r)});addEventListener("visibilitychange",()=>{document.visibilityState==="hidden"&&d()});addEventListener("pageHide",d);</script> <div class="lg:sl-flex astro-67yu43on"> <aside class="right-sidebar-container print:hidden astro-67yu43on"> <div class="right-sidebar astro-67yu43on"> <script type="module" src="/pwnable/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C181hMzK.js"></script><script type="module" src="/pwnable/_astro/TableOfContents.astro_astro_type_script_index_0_lang.CKWWgpjV.js"></script><div class="lg:sl-hidden astro-pb3aqygn"><mobile-starlight-toc data-min-h="2" data-max-h="3" class="astro-doynk5tl"><nav aria-labelledby="starlight__on-this-page--mobile" class="astro-doynk5tl"><details id="starlight__mobile-toc" class="astro-doynk5tl"><summary id="starlight__on-this-page--mobile" class="sl-flex astro-doynk5tl"><div class="toggle sl-flex astro-doynk5tl">목차<svg aria-hidden="true" class="caret astro-doynk5tl astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></div><span class="display-current astro-doynk5tl"></span></summary><div class="dropdown astro-doynk5tl"><ul class="isMobile astro-g2bywc46" style="--depth: 0;"> <li class="astro-g2bywc46" style="--depth: 0;"> <a href="#_top" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">개요</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-이-차시의-핵심-주제" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🎯 이 차시의 핵심 주제</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-공장과-창고" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧠 공장과 창고</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-비트바이트16진수" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔢 비트·바이트·16진수</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-hex-dump-실습" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔧 hex dump 실습</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-레지스터-지도" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 레지스터 지도</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#️-수업-흐름" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">⏱️ 수업 흐름</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-핵심-개념" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📚 핵심 개념</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#1-컴퓨터는-결국-공장입니다" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">1. 컴퓨터는 결국 “공장”입니다 🏭</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#2-명령-실행-사이클--cpu의-심장박동" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">2. 명령 실행 사이클 — CPU의 심장박동 💓</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#3-숫자의-언어--비트-바이트-16진수" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">3. 숫자의 언어 — 비트, 바이트, 16진수 🔢</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#4-엔디언--숫자를-거꾸로-저장하는-이상한-습관" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">4. 엔디언 — 숫자를 거꾸로 저장하는 이상한 습관 🙃</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실습--hex-dump로-메모리-들여다보기-40분" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔧 실습 — hex dump로 메모리 들여다보기 (40분)</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실습-1-간단한-c-프로그램-컴파일--덤프하기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실습 1: 간단한 C 프로그램 컴파일 &amp; 덤프하기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실습-2-xxd로-바이너리-파일-덤프하기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실습 2: xxd로 바이너리 파일 덤프하기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실습-3-python으로-엔디언-변환-연습" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실습 3: Python으로 엔디언 변환 연습 🎯</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#️-흔히-하는-실수--에러-경험해보기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">⚠️ 흔히 하는 실수 — 에러 경험해보기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#5-x86-64-주요-레지스터-지도-️" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">5. x86-64 주요 레지스터 지도 🗺️</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-토론--탐구-활동" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🤔 토론 / 탐구 활동</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-연습-문제-3단계" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🧩 연습 문제 (3단계)</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#기초-16진수엔디언-변환" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">기초: 16진수/엔디언 변환</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#응용-바이트-배열을-주소로-해석하기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">응용: 바이트 배열을 주소로 해석하기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#도전-페이로드-조립" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">도전: 페이로드 조립</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실무에서는-이렇게-씁니다" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">💼 실무에서는 이렇게 씁니다</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-형성-평가" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📝 형성 평가</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-형성-평가-1" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 형성 평가</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-성찰" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">💭 성찰</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-다음-차시-미리보기" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔗 다음 차시 미리보기</span> </a>  </li> </ul> </div></details></nav></mobile-starlight-toc></div><div class="right-sidebar-panel sl-hidden lg:sl-block astro-pb3aqygn"><div class="sl-container astro-pb3aqygn"><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">목차</h2><ul class="astro-g2bywc46" style="--depth: 0;"> <li class="astro-g2bywc46" style="--depth: 0;"> <a href="#_top" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">개요</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-이-차시의-핵심-주제" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🎯 이 차시의 핵심 주제</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-공장과-창고" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧠 공장과 창고</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-비트바이트16진수" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔢 비트·바이트·16진수</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-hex-dump-실습" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔧 hex dump 실습</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-레지스터-지도" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 레지스터 지도</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#️-수업-흐름" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">⏱️ 수업 흐름</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-핵심-개념" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📚 핵심 개념</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#1-컴퓨터는-결국-공장입니다" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">1. 컴퓨터는 결국 “공장”입니다 🏭</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#2-명령-실행-사이클--cpu의-심장박동" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">2. 명령 실행 사이클 — CPU의 심장박동 💓</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#3-숫자의-언어--비트-바이트-16진수" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">3. 숫자의 언어 — 비트, 바이트, 16진수 🔢</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#4-엔디언--숫자를-거꾸로-저장하는-이상한-습관" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">4. 엔디언 — 숫자를 거꾸로 저장하는 이상한 습관 🙃</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실습--hex-dump로-메모리-들여다보기-40분" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔧 실습 — hex dump로 메모리 들여다보기 (40분)</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실습-1-간단한-c-프로그램-컴파일--덤프하기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실습 1: 간단한 C 프로그램 컴파일 &amp; 덤프하기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실습-2-xxd로-바이너리-파일-덤프하기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실습 2: xxd로 바이너리 파일 덤프하기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실습-3-python으로-엔디언-변환-연습" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실습 3: Python으로 엔디언 변환 연습 🎯</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#️-흔히-하는-실수--에러-경험해보기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">⚠️ 흔히 하는 실수 — 에러 경험해보기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#5-x86-64-주요-레지스터-지도-️" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">5. x86-64 주요 레지스터 지도 🗺️</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-토론--탐구-활동" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🤔 토론 / 탐구 활동</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-연습-문제-3단계" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🧩 연습 문제 (3단계)</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#기초-16진수엔디언-변환" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">기초: 16진수/엔디언 변환</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#응용-바이트-배열을-주소로-해석하기" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">응용: 바이트 배열을 주소로 해석하기</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#도전-페이로드-조립" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">도전: 페이로드 조립</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실무에서는-이렇게-씁니다" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">💼 실무에서는 이렇게 씁니다</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-형성-평가" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📝 형성 평가</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-형성-평가-1" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 형성 평가</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-성찰" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">💭 성찰</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-다음-차시-미리보기" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔗 다음 차시 미리보기</span> </a>  </li> </ul> </nav></starlight-toc></div></div> </div> </aside> <div class="main-pane astro-67yu43on">  <main data-pagefind-body class="astro-bguv2lll" lang="ko" dir="ltr">    <div class="content-panel astro-7nkwcw3z"> <div class="sl-container astro-7nkwcw3z"> <h1 id="_top" class="astro-j6tvhyss">2주차: 컴퓨터는 어떻게 프로그램을 실행하는가 - CPU·레지스터·메모리 개념</h1>  </div> </div>  <div class="content-panel astro-7nkwcw3z"> <div class="sl-container astro-7nkwcw3z"> <div class="sl-markdown-content"> <div class="lesson-banner" markdown="">
+<p><strong>⏰ 2시간</strong> · CPU · 메모리 · 레지스터 · 16진수/엔디언 · <strong>난이도</strong> ●●○○○</p>
+<p><strong>학습목표</strong>: CPU·메모리·레지스터의 역할을 비유로 설명하고, 16진수/바이트/리틀엔디언을 자유롭게 변환하며, x86-64 주요 레지스터(rax, rdi, rsp, rip)의 이름과 쓰임을 구분할 수 있다.</p>
+<blockquote>
+<p><strong>오늘의 질문</strong>: “여러분이 <code dir="auto">printf("hello");</code> 한 줄을 실행하면, CPU 안에서는 대체 무슨 일이 벌어지고 있을까요? 그리고 왜 해커들은 메모리 주소를 ‘뒤집어서’ 읽을까요?”</p>
+</blockquote>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-이-차시의-핵심-주제">🎯 이 차시의 핵심 주제</h2><a class="sl-anchor-link" href="#-이-차시의-핵심-주제"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🎯 이 차시의 핵심 주제”</span></a></div>
+<div class="cards-grid" markdown="">
+<div class="card card-orange" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-공장과-창고">🧠 공장과 창고</h3><a class="sl-anchor-link" href="#-공장과-창고"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🧠 공장과 창고”</span></a></div>
+<p>CPU(일꾼), 레지스터(작업대), RAM(창고) — 세 부품이 어떻게 협력하는지</p>
+</div>
+<div class="card card-orange" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-비트바이트16진수">🔢 비트·바이트·16진수</h3><a class="sl-anchor-link" href="#-비트바이트16진수"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔢 비트·바이트·16진수”</span></a></div>
+<p>2진수와 16진수, 바이트 단위로 끊어 읽는 법</p>
+</div>
+<div class="card card-blue" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-hex-dump-실습">🔧 hex dump 실습</h3><a class="sl-anchor-link" href="#-hex-dump-실습"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔧 hex dump 실습”</span></a></div>
+<p><code dir="auto">xxd</code>와 Python으로 메모리 뒤집어보기 (리틀엔디언)</p>
+</div>
+<div class="card card-red" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-레지스터-지도">📝 레지스터 지도</h3><a class="sl-anchor-link" href="#-레지스터-지도"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📝 레지스터 지도”</span></a></div>
+<p>rax, rdi, rsi, rsp, rbp, rip — 이름과 용도 구분하기</p>
+</div>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="️-수업-흐름">⏱️ 수업 흐름</h2><a class="sl-anchor-link" href="#️-수업-흐름"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “⏱️ 수업 흐름”</span></a></div>
+<div class="steps" markdown="">
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="step-1-도입--컴퓨터-구조-비유하기-20분">Step 1: 도입 — 컴퓨터 구조 비유하기 (20분)</h4><a class="sl-anchor-link" href="#step-1-도입--컴퓨터-구조-비유하기-20분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 1: 도입 — 컴퓨터 구조 비유하기 (20분)”</span></a></div>
+<p>“CPU·메모리·레지스터”를 공장·창고·작업대 비유로 이해합니다. 폰 노이만 구조와 명령 실행 사이클(Fetch-Decode-Execute)을 Mermaid 다이어그램으로 확인합니다.</p>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="step-2-숫자의-언어--비트바이트16진수-30분">Step 2: 숫자의 언어 — 비트·바이트·16진수 (30분)</h4><a class="sl-anchor-link" href="#step-2-숫자의-언어--비트바이트16진수-30분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 2: 숫자의 언어 — 비트·바이트·16진수 (30분)”</span></a></div>
+<p>컴퓨터가 쓰는 숫자 단위를 정리합니다. 2진수 → 16진수 변환을 손으로 해보고, Python으로 검산합니다.</p>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="step-3-실습--hex-dump로-메모리-뒤집어보기-40분">Step 3: 실습 — hex dump로 메모리 뒤집어보기 (40분)</h4><a class="sl-anchor-link" href="#step-3-실습--hex-dump로-메모리-뒤집어보기-40분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 3: 실습 — hex dump로 메모리 뒤집어보기 (40분)”</span></a></div>
+<p>간단한 C 프로그램을 만들고 <code dir="auto">xxd</code>로 바이너리를 덤프합니다. 숫자가 메모리에 “거꾸로” 들어가는 리틀엔디언을 직접 확인합니다.</p>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="step-4-레지스터-지도--정리-30분">Step 4: 레지스터 지도 + 정리 (30분)</h4><a class="sl-anchor-link" href="#step-4-레지스터-지도--정리-30분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 4: 레지스터 지도 + 정리 (30분)”</span></a></div>
+<p>x86-64 주요 레지스터 이름과 용도를 표로 정리하고, 다음 주 어셈블리 수업의 예고편을 봅니다. 형성평가로 마무리합니다.</p>
+</div>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-핵심-개념">📚 핵심 개념</h2><a class="sl-anchor-link" href="#-핵심-개념"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📚 핵심 개념”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="1-컴퓨터는-결국-공장입니다">1. 컴퓨터는 결국 “공장”입니다 🏭</h3><a class="sl-anchor-link" href="#1-컴퓨터는-결국-공장입니다"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “1. 컴퓨터는 결국 “공장”입니다 🏭”</span></a></div>
+<p>여러분이 레고로 자동차를 만든다고 상상해봅시다. 필요한 게 뭘까요?</p>
+<ul>
+<li><strong>설명서</strong>: 어떤 순서로 조립할지 알려주는 종이</li>
+<li><strong>부품 상자</strong>: 레고 블록이 잔뜩 들어있는 큰 상자 (멀리 있음)</li>
+<li><strong>내 책상 위</strong>: 지금 당장 쓰는 블록 몇 개를 올려두는 공간</li>
+<li><strong>내 손과 머리</strong>: 실제로 조립하는 주체</li>
+</ul>
+<p>컴퓨터도 똑같습니다. 이름만 바뀝니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>레고 조립</th><th>컴퓨터</th><th>역할</th></tr></thead><tbody><tr><td>설명서</td><td><strong>프로그램(코드)</strong></td><td>할 일의 순서</td></tr><tr><td>부품 상자(멀리)</td><td><strong>메모리(RAM)</strong></td><td>데이터를 잔뜩 저장, 용량 크지만 느림</td></tr><tr><td>책상 위</td><td><strong>레지스터(Register)</strong></td><td>지금 당장 쓰는 값 몇 개, 작지만 초고속</td></tr><tr><td>내 손/머리</td><td><strong>CPU</strong></td><td>실제 계산·이동을 수행</td></tr></tbody></table>
+<p><strong>정의</strong></p>
+<ul>
+<li><strong>CPU(Central Processing Unit)</strong>: 명령어를 해석하고 연산을 수행하는 중앙처리장치. 한 사이클에 한 조각씩 “Fetch(가져오기) → Decode(해석) → Execute(실행)“를 반복합니다.</li>
+<li><strong>메모리(RAM)</strong>: CPU가 읽고 쓸 수 있는 거대한 바이트 배열. 전원이 꺼지면 사라집니다.</li>
+<li><strong>레지스터</strong>: CPU 내부에 있는 초소형·초고속 저장소. x86-64는 보통 16개의 범용 레지스터가 있습니다.</li>
+</ul>
+<p>왜 레지스터가 따로 있을까요? <strong>속도 차이</strong> 때문입니다. 메모리에서 값 하나 가져오는 데 CPU 시계 기준으로 수십에서 수백 사이클이 걸립니다. 레지스터는 1사이클이면 읽고 씁니다. 그래서 CPU는 “자주 쓰는 값은 책상 위(레지스터)에 올려두고, 필요할 때만 창고(메모리)로 달려간다”는 전략을 씁니다.</p>
+<pre class="mermaid">flowchart LR
+  MEM[("메모리 RAM&#x3C;br/>크지만 느림&#x3C;br/>GB 단위")]
+  REG["레지스터&#x3C;br/>작지만 빠름&#x3C;br/>16개 × 8바이트"]
+  CPU["CPU&#x3C;br/>Fetch→Decode→Execute"]
+
+  MEM &#x3C;-->|"load/store&#x3C;br/>느림"| REG
+  REG &#x3C;-->|"매 사이클&#x3C;br/>초고속"| CPU
+  MEM -.->|"명령어 가져오기"| CPU
+</pre>
+<p>그림 설명: CPU는 레지스터와 직접 대화하고, 필요할 때만 메모리와 통신합니다.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="2-명령-실행-사이클--cpu의-심장박동">2. 명령 실행 사이클 — CPU의 심장박동 💓</h3><a class="sl-anchor-link" href="#2-명령-실행-사이클--cpu의-심장박동"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “2. 명령 실행 사이클 — CPU의 심장박동 💓”</span></a></div>
+<p>CPU가 한 개의 명령어를 처리하는 과정을 “페치-디코드-실행 사이클”이라고 합니다.</p>
+<ol>
+<li><strong>Fetch</strong>: <code dir="auto">rip</code>(명령어 포인터 레지스터)가 가리키는 메모리 주소에서 명령어를 가져옵니다.</li>
+<li><strong>Decode</strong>: 그 명령어가 무슨 뜻인지 해석합니다. (“rax에 5를 더해라” 같은)</li>
+<li><strong>Execute</strong>: 실제로 연산을 수행하고, <code dir="auto">rip</code>를 다음 명령어로 옮깁니다.</li>
+</ol>
+<p>이게 초당 수십억 번 일어납니다. 여러분이 보는 모든 프로그램 — 게임, 브라우저, 심지어 이 교재를 띄운 웹뷰 — 전부 이 사이클의 반복입니다.</p>
+<pre class="mermaid">stateDiagram-v2
+  [*] --> Fetch
+  Fetch --> Decode: 명령어 읽음
+  Decode --> Execute: 해석 완료
+  Execute --> Fetch: rip 증가
+</pre>
+<blockquote>
+<p><strong>포너블 관점에서 중요한 점</strong>: 만약 우리가 <code dir="auto">rip</code>를 우리 마음대로 바꿀 수 있다면? CPU는 아무 의심 없이 그 주소에서 명령어를 읽어와 실행합니다. 이게 바로 앞으로 배울 <strong>스택 버퍼 오버플로우</strong> 공격의 핵심 원리입니다.</p>
+</blockquote>
+<div class="sl-heading-wrapper level-h3"><h3 id="3-숫자의-언어--비트-바이트-16진수">3. 숫자의 언어 — 비트, 바이트, 16진수 🔢</h3><a class="sl-anchor-link" href="#3-숫자의-언어--비트-바이트-16진수"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “3. 숫자의 언어 — 비트, 바이트, 16진수 🔢”</span></a></div>
+<p>컴퓨터는 0과 1만 압니다. 그런데 0과 1만 쓰면 사람이 읽기 너무 힘듭니다. 그래서 <strong>16진수(hexadecimal)</strong> 를 씁니다.</p>
+<p><strong>단위 정리</strong></p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>단위</th><th>크기</th><th>표현 범위</th></tr></thead><tbody><tr><td>비트(bit)</td><td>0 또는 1</td><td>2가지</td></tr><tr><td>니블(nibble)</td><td>4비트</td><td>0-15, 16진수 한 자리</td></tr><tr><td>바이트(byte)</td><td>8비트</td><td>0-255, 16진수 두 자리</td></tr><tr><td>워드(x86-64)</td><td>8바이트 = 64비트</td><td>레지스터 하나 크기</td></tr></tbody></table>
+<p><strong>왜 16진수를 쓸까요?</strong> 2진수 4자리 = 16진수 1자리로 정확히 대응되기 때문입니다. 사람 눈에도 짧고, 기계 친화적이기도 합니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>2진수</th><th>16진수</th><th>10진수</th></tr></thead><tbody><tr><td>0000</td><td>0</td><td>0</td></tr><tr><td>0101</td><td>5</td><td>5</td></tr><tr><td>1010</td><td>a</td><td>10</td></tr><tr><td>1111</td><td>f</td><td>15</td></tr><tr><td>1111 1111</td><td>ff</td><td>255</td></tr><tr><td>1101 1110 1010 1101</td><td>dead</td><td>57005</td></tr></tbody></table>
+<p>C/파이썬에서는 16진수 앞에 <code dir="auto">0x</code>를 붙입니다. 예: <code dir="auto">0xff</code>, <code dir="auto">0xdeadbeef</code>.</p>
+<p><strong>Python으로 직접 변환해보기</strong> (Python 3.10+):</p>
+<div class="expressive-code"><link rel="stylesheet" href="/pwnable/_astro/ec.v4551.css"><script type="module" src="/pwnable/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># 2진수 → 10진수 → 16진수 변환 연습</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">value </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">0b</span><span style="--0:#F78C6C;--1:#AA0982">11111111</span><span style="--0:#D6DEEB;--1:#403F53">      </span><span style="--0:#919F9F;--1:#5F636F"># &#x3C;- 2진수 리터럴, 접두사 0b</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">value</span><span style="--0:#D6DEEB;--1:#403F53">)            </span><span style="--0:#919F9F;--1:#5F636F"># 10진수로 출력</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C5E478;--1:#3B61B0">hex</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">value</span><span style="--0:#D6DEEB;--1:#403F53">))       </span><span style="--0:#919F9F;--1:#5F636F"># 16진수 문자열로</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C5E478;--1:#3B61B0">bin</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#F78C6C;--1:#AA0982">255</span><span style="--0:#D6DEEB;--1:#403F53">))         </span><span style="--0:#919F9F;--1:#5F636F"># 거꾸로 10진수 → 2진수</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># 왜? 이후 페이로드를 짤 때 바이트값을 수시로 변환합니다.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">deadbeef</span><span style="--0:#D6DEEB;--1:#403F53">)       </span><span style="--0:#919F9F;--1:#5F636F"># 유명한 매직 넘버</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="# 2진수 → 10진수 → 16진수 변환 연습value = 0b11111111      # <- 2진수 리터럴, 접두사 0bprint(value)            # 10진수로 출력print(hex(value))       # 16진수 문자열로print(bin(255))         # 거꾸로 10진수 → 2진수# 왜? 이후 페이로드를 짤 때 바이트값을 수시로 변환합니다.print(0xdeadbeef)       # 유명한 매직 넘버"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">255</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0xff</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0b11111111</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">3735928559</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="2550xff0b111111113735928559"><div></div></button></div></figure></div>
+<p>위 코드의 2번째 줄 <code dir="auto">0b11111111</code>이 바로 “1비트 8개가 모인 1바이트”이고, 3번째 줄의 <code dir="auto">0xff</code>가 그 바이트를 16진수로 표현한 모습입니다. 즉 <strong>1바이트 = 00부터 ff까지</strong>라는 걸 머리에 새겨두세요.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="4-엔디언--숫자를-거꾸로-저장하는-이상한-습관">4. 엔디언 — 숫자를 거꾸로 저장하는 이상한 습관 🙃</h3><a class="sl-anchor-link" href="#4-엔디언--숫자를-거꾸로-저장하는-이상한-습관"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “4. 엔디언 — 숫자를 거꾸로 저장하는 이상한 습관 🙃”</span></a></div>
+<p>한 가지 헷갈리는 게 있습니다. 숫자 <code dir="auto">0x12345678</code>(4바이트)을 메모리에 저장하면, 사람 예상으로는 이렇게 들어갈 것 같습니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>주소</th><th>바이트 (예상)</th></tr></thead><tbody><tr><td>0x1000</td><td>12</td></tr><tr><td>0x1001</td><td>34</td></tr><tr><td>0x1002</td><td>56</td></tr><tr><td>0x1003</td><td>78</td></tr></tbody></table>
+<p>그런데 x86-64 (여러분의 PC, 인텔/AMD CPU)에서는 이렇게 저장됩니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>주소</th><th>바이트 (실제)</th></tr></thead><tbody><tr><td>0x1000</td><td>78</td></tr><tr><td>0x1001</td><td>56</td></tr><tr><td>0x1002</td><td>34</td></tr><tr><td>0x1003</td><td>12</td></tr></tbody></table>
+<p><strong>작은 자리수(하위 바이트)가 낮은 주소에</strong> 저장됩니다. 이걸 <strong>리틀엔디언(little-endian)</strong> 이라고 합니다. 반대는 빅엔디언. 대부분의 네트워크 프로토콜은 빅엔디언, PC는 리틀엔디언이라 혼란의 원인이 됩니다.</p>
+<p>왜 이렇게 거꾸로 쓰는지 역사적 이유는 길지만, <strong>결론은 이겁니다</strong>: 포너블에서 주소를 페이로드에 넣을 때는 반드시 바이트를 뒤집어서 넣어야 합니다.</p>
+<p>예: 공격하고 싶은 함수 주소가 <code dir="auto">0x400520</code>이라면, 페이로드에는 <code dir="auto">\x20\x05\x40\x00</code> 순서로 넣어야 합니다.</p>
+<p>Python에서는 이걸 한 줄에 해줍니다:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">addr </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">400520</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># '&#x3C;'는 리틀엔디언, 'Q'는 8바이트 unsigned</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">payload </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;Q</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> addr</span><span style="--0:#D6DEEB;--1:#403F53">)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">payload</span><span style="--0:#D6DEEB;--1:#403F53">)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">payload.</span><span style="--0:#B2CCD6;--1:#096E72">hex</span><span style="--0:#D6DEEB;--1:#403F53">())</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import structaddr = 0x400520# &#x27;<&#x27;는 리틀엔디언, &#x27;Q&#x27;는 8바이트 unsignedpayload = struct.pack(&#x22;<Q&#x22;, addr)print(payload)print(payload.hex())"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">b' \x05@\x00\x00\x00\x00\x00'</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">2005400000000000</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="b&#x27; \x05@\x00\x00\x00\x00\x00&#x27;2005400000000000"><div></div></button></div></figure></div>
+<p>위 코드의 4번째 줄 <code dir="auto">struct.pack("&#x3C;Q", addr)</code>이 바로 “주소 하나를 리틀엔디언 8바이트로 직렬화”하는 코드입니다. 앞으로 공격 페이로드를 만들 때 수백 번 쓰게 됩니다.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-실습--hex-dump로-메모리-들여다보기-40분">🔧 실습 — hex dump로 메모리 들여다보기 (40분)</h2><a class="sl-anchor-link" href="#-실습--hex-dump로-메모리-들여다보기-40분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔧 실습 — hex dump로 메모리 들여다보기 (40분)”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="실습-1-간단한-c-프로그램-컴파일--덤프하기">실습 1: 간단한 C 프로그램 컴파일 &#x26; 덤프하기</h3><a class="sl-anchor-link" href="#실습-1-간단한-c-프로그램-컴파일--덤프하기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “실습 1: 간단한 C 프로그램 컴파일 &#x26; 덤프하기”</span></a></div>
+<p>WSL 터미널을 여세요. 아래 순서대로 따라옵니다.</p>
+<p><strong>Step 1. 실습 폴더 만들기</strong></p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">mkdir</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-p</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">~/pwn/week2</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">cd</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">~/pwn/week2</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mkdir -p ~/pwn/week2cd ~/pwn/week2"><div></div></button></div></figure></div>
+<p><strong>Step 2. v1 — 가장 단순한 C 프로그램 작성</strong></p>
+<p><code dir="auto">endian.c</code> 파일을 만듭니다 (VS Code의 터미널에서 <code dir="auto">code endian.c</code> 또는 <code dir="auto">nano endian.c</code>).</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="c"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">#include</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">&#x3C;</span><span style="--0:#ECC48D;--1:#984E4D">stdio.h</span><span style="--0:#D9F5DD;--1:#111111">></span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">main</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C792EA;--1:#8844AE">void</span><span style="--0:#D6DEEB;--1:#403F53">) {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> x </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--1:#AA0982"><span style="--0:#FFEB95">0x</span><span style="--0:#F78C6C">12345678</span></span><span style="--0:#D6DEEB;--1:#403F53">;</span><span style="--0:#919F9F;--1:#5D6376">        // 우리가 관심있는 4바이트 값</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#82AAFF;--1:#3B61B0">printf(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">x=</span><span style="--0:#82AAFF;--1:#3B61B0">%p</span><span style="--0:#F78C6C;--1:#AA0982">\n</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#82AAFF;--1:#3B61B0">, </span><span style="--0:#7FDBCA;--1:#096E72">&#x26;</span><span style="--0:#82AAFF;--1:#3B61B0">x)</span><span style="--0:#D6DEEB;--1:#403F53">;</span><span style="--0:#919F9F;--1:#5D6376">      // x가 저장된 메모리 주소</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#82AAFF;--1:#3B61B0">printf(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">x=0x</span><span style="--0:#82AAFF;--1:#3B61B0">%x</span><span style="--0:#F78C6C;--1:#AA0982">\n</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#82AAFF;--1:#3B61B0">, x)</span><span style="--0:#D6DEEB;--1:#403F53">;</span><span style="--0:#919F9F;--1:#5D6376">     // 값 자체를 16진수로</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">return</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="#include <stdio.h>int main(void) {    int x = 0x12345678;        // 우리가 관심있는 4바이트 값    printf(&#x22;x=%p\n&#x22;, &#x26;x);      // x가 저장된 메모리 주소    printf(&#x22;x=0x%x\n&#x22;, x);     // 값 자체를 16진수로    return 0;}"><div></div></button></div></figure></div>
+<p>컴파일하고 실행해봅니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gcc</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-o</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">endian</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">endian.c</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">./endian</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gcc -o endian endian.c./endian"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">x=0x7ffd5a3b4c1c</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">x=0x12345678</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="x=0x7ffd5a3b4c1cx=0x12345678"><div></div></button></div></figure></div>
+<p>주소는 실행할 때마다 바뀔 수 있습니다(ASLR 때문인데, 다음 주차에 다룹니다). 지금은 “x는 0x12345678이라는 값이고, 어떤 주소에 저장되어 있다” 정도만 확인하면 됩니다.</p>
+<p><strong>Step 3. v2 — 바이트 단위로 직접 찍어보기</strong></p>
+<p>사람이 보기엔 0x12345678이지만, 메모리에는 정말 그 순서대로 있을까요? 직접 확인합니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="c"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">#include</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">&#x3C;</span><span style="--0:#ECC48D;--1:#984E4D">stdio.h</span><span style="--0:#D9F5DD;--1:#111111">></span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">main</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C792EA;--1:#8844AE">void</span><span style="--0:#D6DEEB;--1:#403F53">) {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> x </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--1:#AA0982"><span style="--0:#FFEB95">0x</span><span style="--0:#F78C6C">12345678</span></span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">unsigned</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">char</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">*</span><span style="--0:#D6DEEB;--1:#403F53">p </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> (</span><span style="--0:#C792EA;--1:#8844AE">unsigned</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">char</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">*</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#7FDBCA;--1:#096E72">&#x26;</span><span style="--0:#D6DEEB;--1:#403F53">x;</span><span style="--0:#919F9F;--1:#5D6376">   // &#x3C;- 여기가 '바이트 단위 접근'</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#82AAFF;--1:#3B61B0">printf(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">주소  </span><span style="--0:#F78C6C;--1:#AA0982">\t</span><span style="--0:#ECC48D;--1:#984E4D">값(hex)</span><span style="--0:#F78C6C;--1:#AA0982">\n</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#82AAFF;--1:#3B61B0">)</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">for</span><span style="--0:#D6DEEB;--1:#403F53"> (</span><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> i </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">; i </span><span style="--0:#C792EA;--1:#8844AE">&#x3C;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">4</span><span style="--0:#D6DEEB;--1:#403F53">; i</span><span style="--0:#C792EA;--1:#8844AE">++</span><span style="--0:#D6DEEB;--1:#403F53">) {</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#82AAFF;--1:#3B61B0">printf(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#82AAFF;--1:#3B61B0">%p</span><span style="--0:#F78C6C;--1:#AA0982">\t</span><span style="--0:#82AAFF;--1:#3B61B0">%02x</span><span style="--0:#F78C6C;--1:#AA0982">\n</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#82AAFF;--1:#3B61B0">, p </span><span style="--0:#7FDBCA;--1:#096E72">+</span><span style="--1:#3B61B0"><span style="--0:#82AAFF"> i, </span><span style="--0:#C5E478">p</span><span style="--0:#82AAFF">[i])</span></span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">    </span></span><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">return</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="#include <stdio.h>int main(void) {    int x = 0x12345678;    unsigned char *p = (unsigned char *)&#x26;x;   // <- 여기가 &#x27;바이트 단위 접근&#x27;    printf(&#x22;주소  \t값(hex)\n&#x22;);    for (int i = 0; i < 4; i++) {        printf(&#x22;%p\t%02x\n&#x22;, p + i, p[i]);    }    return 0;}"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gcc</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-o</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">endian</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">endian.c</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">./endian</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gcc -o endian endian.c./endian"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">주소            값(hex)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x7ffc3a1b2c4c  78</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x7ffc3a1b2c4d  56</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x7ffc3a1b2c4e  34</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x7ffc3a1b2c4f  12</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="주소            값(hex)0x7ffc3a1b2c4c  780x7ffc3a1b2c4d  560x7ffc3a1b2c4e  340x7ffc3a1b2c4f  12"><div></div></button></div></figure></div>
+<p><strong>보세요!</strong> 우리가 <code dir="auto">0x12345678</code>이라고 썼는데, 메모리에는 <strong>78 → 56 → 34 → 12</strong> 순서로 들어있습니다. 위 코드의 5번째 줄 <code dir="auto">unsigned char *p = (unsigned char *)&#x26;x;</code>가 바로 <strong>“이 4바이트 덩어리를 바이트 단위로 보게 해줘”</strong> 라는 뜻입니다. 이게 바로 <strong>리틀엔디언</strong>을 눈으로 확인한 순간입니다.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="실습-2-xxd로-바이너리-파일-덤프하기">실습 2: <code dir="auto">xxd</code>로 바이너리 파일 덤프하기</h3><a class="sl-anchor-link" href="#실습-2-xxd로-바이너리-파일-덤프하기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “실습 2: xxd로 바이너리 파일 덤프하기”</span></a></div>
+<p>이번엔 파일로 저장된 바이트를 봅니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># 3바이트짜리 파일 만들기</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">printf</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#ECC48D;--1:#984E4D">\x41\x42\x43</span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">></span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">test.bin</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># hex dump</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">xxd</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">test.bin</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="printf &#x27;\x41\x42\x43&#x27; > test.binxxd test.bin"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">00000000: 4142 43                                  ABC</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="00000000: 4142 43                                  ABC"><div></div></button></div></figure></div>
+<p>왼쪽 주소, 가운데 16진수, 오른쪽은 ASCII입니다. <code dir="auto">0x41='A'</code>, <code dir="auto">0x42='B'</code>, <code dir="auto">0x43='C'</code>. ASCII 표의 대문자 A가 65(10진수) = 0x41(16진수)라는 사실을 기억해두세요.</p>
+<p>조금 더 긴 예시:</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">echo</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-n</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">hello</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">></span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">test.bin</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">xxd</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">test.bin</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="echo -n &#x22;hello&#x22; > test.binxxd test.bin"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">00000000: 6865 6c6c 6f                             hello</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="00000000: 6865 6c6c 6f                             hello"><div></div></button></div></figure></div>
+<p>h(0x68), e(0x65), l(0x6c), l(0x6c), o(0x6f) — 전부 ASCII 표와 일치합니다.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="실습-3-python으로-엔디언-변환-연습">실습 3: Python으로 엔디언 변환 연습 🎯</h3><a class="sl-anchor-link" href="#실습-3-python으로-엔디언-변환-연습"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “실습 3: Python으로 엔디언 변환 연습 🎯”</span></a></div>
+<p>아까 배운 <code dir="auto">struct.pack</code>을 여러 형태로 연습해봅니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># 리틀엔디언 4바이트 (포맷 'I' = unsigned int 4바이트)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;I</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">12345678</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#82AAFF;--1:#3B61B0">.</span><span style="--0:#B2CCD6;--1:#096E72">hex</span><span style="--0:#D6DEEB;--1:#403F53">())</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># 빅엔디언 4바이트 (포맷 '>' = big-endian)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">>I</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">12345678</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#82AAFF;--1:#3B61B0">.</span><span style="--0:#B2CCD6;--1:#096E72">hex</span><span style="--0:#D6DEEB;--1:#403F53">())</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># 리틀엔디언 8바이트 ('Q' = unsigned long long)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;Q</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">400520</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#82AAFF;--1:#3B61B0">.</span><span style="--0:#B2CCD6;--1:#096E72">hex</span><span style="--0:#D6DEEB;--1:#403F53">())</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># 반대로: 바이트열 → 숫자</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">raw </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">b</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#F78C6C;--1:#AA0982">\x78\x56\x34\x12</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">value </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> struct.</span><span style="--0:#B2CCD6;--1:#096E72">unpack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;I</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> raw</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#D9F5DD;--1:#111111">[</span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D9F5DD;--1:#111111">]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C5E478;--1:#3B61B0">hex</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">value</span><span style="--0:#D6DEEB;--1:#403F53">))</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import struct# 리틀엔디언 4바이트 (포맷 &#x27;I&#x27; = unsigned int 4바이트)print(struct.pack(&#x22;<I&#x22;, 0x12345678).hex())# 빅엔디언 4바이트 (포맷 &#x27;>&#x27; = big-endian)print(struct.pack(&#x22;>I&#x22;, 0x12345678).hex())# 리틀엔디언 8바이트 (&#x27;Q&#x27; = unsigned long long)print(struct.pack(&#x22;<Q&#x22;, 0x400520).hex())# 반대로: 바이트열 → 숫자raw = b&#x22;\x78\x56\x34\x12&#x22;value = struct.unpack(&#x22;<I&#x22;, raw)[0]print(hex(value))"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">78563412</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">12345678</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">2005400000000000</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x12345678</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="785634121234567820054000000000000x12345678"><div></div></button></div></figure></div>
+<p>결과를 보면 명확합니다. 같은 숫자 <code dir="auto">0x12345678</code>도 리틀엔디언에서는 <code dir="auto">78563412</code>, 빅엔디언에서는 <code dir="auto">12345678</code>로 바이트 순서가 다릅니다.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="️-흔히-하는-실수--에러-경험해보기">⚠️ 흔히 하는 실수 — 에러 경험해보기</h3><a class="sl-anchor-link" href="#️-흔히-하는-실수--에러-경험해보기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “⚠️ 흔히 하는 실수 — 에러 경험해보기”</span></a></div>
+<p>아래 코드는 어떤 에러가 날까요?</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">addr </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">400520</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">payload </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;I</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> addr</span><span style="--0:#D6DEEB;--1:#403F53">)   </span><span style="--0:#919F9F;--1:#5F636F"># I는 4바이트인데 x86-64 주소는 8바이트</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">payload</span><span style="--0:#D6DEEB;--1:#403F53">)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import structaddr = 0x400520payload = struct.pack(&#x22;<I&#x22;, addr)   # I는 4바이트인데 x86-64 주소는 8바이트print(payload)"><div></div></button></div></figure></div>
+<p>64비트 주소에 <code dir="auto">I</code>(4바이트)를 쓰면 문제없이 동작할 수도 있지만, 주소값이 4바이트를 넘어가면 이런 에러가 납니다:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;I</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">7ffff7a00000</span><span style="--0:#D6DEEB;--1:#403F53">)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import structstruct.pack(&#x22;<I&#x22;, 0x7ffff7a00000)"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Traceback (most recent call last):</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">File "&#x3C;stdin>", line 1, in &#x3C;module></span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">struct.error: 'I' format requires 0 &#x3C;= number &#x3C;= 4294967295</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Traceback (most recent call last):  File &#x22;<stdin>&#x22;, line 1, in <module>struct.error: &#x27;I&#x27; format requires 0 <= number <= 4294967295"><div></div></button></div></figure></div>
+<p><strong>원인</strong>: <code dir="auto">I</code>는 unsigned 32비트, 최댓값이 <code dir="auto">0xFFFFFFFF</code>입니다. x86-64의 실제 주소는 48비트 정도를 쓰므로 반드시 <code dir="auto">Q</code>(8바이트)를 써야 합니다.</p>
+<p><strong>수정</strong>:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;Q</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">7ffff7a00000</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#82AAFF;--1:#3B61B0">.</span><span style="--0:#B2CCD6;--1:#096E72">hex</span><span style="--0:#D6DEEB;--1:#403F53">())</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import structprint(struct.pack(&#x22;<Q&#x22;, 0x7ffff7a00000).hex())"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0000a0f7ff7f0000</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="0000a0f7ff7f0000"><div></div></button></div></figure></div>
+<p><strong>교훈</strong>: 64비트 환경에서 주소는 무조건 <code dir="auto">&#x3C;Q</code>입니다. 앞으로 페이로드에서 자주 볼 패턴이니 손에 익혀두세요.</p>
+<hr>
+<div class="sl-heading-wrapper level-h3"><h3 id="5-x86-64-주요-레지스터-지도-️">5. x86-64 주요 레지스터 지도 🗺️</h3><a class="sl-anchor-link" href="#5-x86-64-주요-레지스터-지도-️"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “5. x86-64 주요 레지스터 지도 🗺️”</span></a></div>
+<p>다음 주에 어셈블리를 본격적으로 볼 때 이 이름들이 계속 등장합니다. 지금은 “얘네가 대충 뭐 하는 놈들이구나” 감만 잡으세요.<strong>범용 레지스터 (General Purpose Registers)</strong></p>
+<p>x86-64에는 64비트 범용 레지스터가 16개 있습니다. 그중 포너블에서 가장 자주 만나는 것들만 추렸습니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>레지스터</th><th>크기</th><th>주요 용도</th><th>한 줄 기억법</th></tr></thead><tbody><tr><td><code dir="auto">rax</code></td><td>8바이트</td><td>산술 연산 결과, 함수 <strong>반환값</strong></td><td>”리턴은 rax”</td></tr><tr><td><code dir="auto">rdi</code></td><td>8바이트</td><td>함수 <strong>1번째 인자</strong></td><td>”Destination Index → 1번 인자”</td></tr><tr><td><code dir="auto">rsi</code></td><td>8바이트</td><td>함수 <strong>2번째 인자</strong></td><td>”Source Index → 2번 인자”</td></tr><tr><td><code dir="auto">rdx</code></td><td>8바이트</td><td>함수 <strong>3번째 인자</strong></td><td>”3번 인자”</td></tr><tr><td><code dir="auto">rcx</code></td><td>8바이트</td><td>함수 <strong>4번째 인자</strong></td><td>”4번 인자”</td></tr><tr><td><code dir="auto">r8</code></td><td>8바이트</td><td>함수 <strong>5번째 인자</strong></td><td>”5번 인자”</td></tr><tr><td><code dir="auto">r9</code></td><td>8바이트</td><td>함수 <strong>6번째 인자</strong></td><td>”6번 인자”</td></tr><tr><td><code dir="auto">rsp</code></td><td>8바이트</td><td><strong>스택 포인터</strong> (스택 꼭대기)</td><td>“Stack Pointer”</td></tr><tr><td><code dir="auto">rbp</code></td><td>8바이트</td><td><strong>베이스 포인터</strong> (현재 스택 프레임)</td><td>“Base Pointer”</td></tr><tr><td><code dir="auto">rip</code></td><td>8바이트</td><td><strong>명령어 포인터</strong> (다음 실행 주소)</td><td>“Instruction Pointer — 해커의 최종 목표”</td></tr></tbody></table>
+<p><strong>이름 규칙 한눈에</strong></p>
+<p>같은 레지스터를 크기별로 다르게 부릅니다. 예를 들어 <code dir="auto">rax</code>는 64비트 전체, 하위 32비트는 <code dir="auto">eax</code>, 하위 16비트는 <code dir="auto">ax</code>, 하위 8비트는 <code dir="auto">al</code>입니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>64비트</th><th>32비트</th><th>16비트</th><th>8비트 (하위)</th></tr></thead><tbody><tr><td>rax</td><td>eax</td><td>ax</td><td>al</td></tr><tr><td>rdi</td><td>edi</td><td>di</td><td>dil</td></tr><tr><td>rsp</td><td>esp</td><td>sp</td><td>spl</td></tr><tr><td>rip</td><td>eip</td><td>—</td><td>—</td></tr></tbody></table>
+<blockquote>
+<p><strong>💡 리눅스 x86-64 함수 호출 규약</strong>
+C 함수 <code dir="auto">func(a, b, c)</code>를 호출하면 컴파일러는 <code dir="auto">a</code>를 rdi에, <code dir="auto">b</code>를 rsi에, <code dir="auto">c</code>를 rdx에 넣고 <code dir="auto">call func</code>을 부릅니다. 함수 안에서 결과는 rax에 넣고 <code dir="auto">ret</code>으로 돌아옵니다. 이 규칙을 모르면 다음 주 어셈블리 코드를 절대 읽을 수 없습니다. <strong>외우세요: rdi, rsi, rdx, rcx, r8, r9.</strong></p>
+</blockquote>
+<p><strong>포너블 관점에서 가장 중요한 3인방</strong></p>
+<ul>
+<li><strong><code dir="auto">rip</code></strong> — “다음에 실행할 주소”를 담고 있는 레지스터. 해커가 이 값을 바꿀 수 있다면 게임 끝입니다. 바로 <strong>RIP control = 코드 실행 탈취</strong>입니다.</li>
+<li><strong><code dir="auto">rsp</code></strong> — 스택의 꼭대기를 가리키는 포인터. 버퍼 오버플로우로 스택의 return address를 덮어쓰면, <code dir="auto">ret</code> 명령이 실행되는 순간 <code dir="auto">rip</code>가 우리가 쓴 값으로 바뀝니다.</li>
+<li><strong><code dir="auto">rdi</code></strong> — 시스템 호출이나 <code dir="auto">system("/bin/sh")</code> 같은 공격에서 “첫 번째 인자”를 넣는 곳. ROP 공격에서 단골입니다.</li>
+</ul>
+<pre class="mermaid">flowchart TB
+  subgraph CPU["CPU 내부"]
+    RAX["rax&#x3C;br/>반환값"]
+    RDI["rdi&#x3C;br/>1번 인자"]
+    RSI["rsi&#x3C;br/>2번 인자"]
+    RSP["rsp&#x3C;br/>스택 꼭대기"]
+    RIP["rip&#x3C;br/>다음 명령어 주소"]
+  end
+  subgraph MEM["메모리"]
+    CODE["코드 영역&#x3C;br/>(명령어들)"]
+    STACK["스택 영역&#x3C;br/>(함수 호출 기록)"]
+  end
+  RIP -.->|"다음 명령어 가져옴"| CODE
+  RSP -.->|"꼭대기 가리킴"| STACK
+</pre>
+<p>그림 설명: <code dir="auto">rip</code>는 코드 영역의 다음 명령어를, <code dir="auto">rsp</code>는 스택의 꼭대기를 가리킵니다. 이 두 포인터를 조작할 수 있는 자가 컴퓨터를 장악합니다.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-토론--탐구-활동">🤔 토론 / 탐구 활동</h2><a class="sl-anchor-link" href="#-토론--탐구-활동"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🤔 토론 / 탐구 활동”</span></a></div>
+<p><strong>활동 유형</strong>: 짝 활동 (2인)</p>
+<p><strong>활동 지시문</strong></p>
+<p>옆 친구와 함께 아래 질문에 답을 맞춰보세요. 종이에 직접 적거나 VS Code에 메모해도 좋습니다.</p>
+<ol>
+<li>숫자 <code dir="auto">0xCAFEBABE</code>(4바이트)를 메모리 주소 <code dir="auto">0x1000</code>부터 리틀엔디언으로 저장한다면, <code dir="auto">0x1000</code>, <code dir="auto">0x1001</code>, <code dir="auto">0x1002</code>, <code dir="auto">0x1003</code>에 각각 어떤 바이트가 들어갈까요?</li>
+<li>왜 CPU는 모든 데이터를 레지스터에만 저장하지 않을까요? 레지스터가 메모리보다 훨씬 빠른데 말입니다.</li>
+<li>해커가 <code dir="auto">rip</code> 레지스터의 값을 임의로 바꿀 수 있게 되면 무슨 일이 벌어질까요? 왜 그게 “게임 오버”인가요?</li>
+</ol>
+<aside aria-label="활동 팁" class="starlight-aside starlight-aside--tip"><p class="starlight-aside__title" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" class="starlight-aside__icon"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.43909 8.85483L1.44039 8.85354L4.96668 5.33815C5.30653 4.99386 5.7685 4.79662 6.2524 4.78972L6.26553 4.78963L12.9014 4.78962L13.8479 3.84308C16.9187 0.772319 20.0546 0.770617 21.4678 0.975145C21.8617 1.02914 22.2271 1.21053 22.5083 1.4917C22.7894 1.77284 22.9708 2.13821 23.0248 2.53199C23.2294 3.94517 23.2278 7.08119 20.1569 10.1521L19.2107 11.0983V17.7338L19.2106 17.7469C19.2037 18.2308 19.0067 18.6933 18.6624 19.0331L15.1456 22.5608C14.9095 22.7966 14.6137 22.964 14.29 23.0449C13.9663 23.1259 13.6267 23.1174 13.3074 23.0204C12.9881 22.9235 12.7011 22.7417 12.4771 22.4944C12.2533 22.2473 12.1006 21.9441 12.0355 21.6171L11.1783 17.3417L6.65869 12.822L4.34847 12.3589L2.38351 11.965C2.05664 11.8998 1.75272 11.747 1.50564 11.5232C1.25835 11.2992 1.07653 11.0122 0.979561 10.6929C0.882595 10.3736 0.874125 10.034 0.955057 9.7103C1.03599 9.38659 1.20328 9.09092 1.43909 8.85483ZM6.8186 10.8724L2.94619 10.096L6.32006 6.73268H10.9583L6.8186 10.8724ZM15.2219 5.21703C17.681 2.75787 20.0783 2.75376 21.1124 2.8876C21.2462 3.92172 21.2421 6.31895 18.783 8.77812L12.0728 15.4883L8.51172 11.9272L15.2219 5.21703ZM13.9042 21.0538L13.1279 17.1811L17.2676 13.0414V17.68L13.9042 21.0538Z"></path><path d="M9.31827 18.3446C9.45046 17.8529 9.17864 17.3369 8.68945 17.1724C8.56178 17.1294 8.43145 17.1145 8.30512 17.1243C8.10513 17.1398 7.91519 17.2172 7.76181 17.3434C7.62613 17.455 7.51905 17.6048 7.45893 17.7835C6.97634 19.2186 5.77062 19.9878 4.52406 20.4029C4.08525 20.549 3.6605 20.644 3.29471 20.7053C3.35607 20.3395 3.45098 19.9148 3.59711 19.476C4.01221 18.2294 4.78141 17.0237 6.21648 16.5411C6.39528 16.481 6.54504 16.3739 6.65665 16.2382C6.85126 16.0016 6.92988 15.678 6.84417 15.3647C6.83922 15.3466 6.83373 15.3286 6.82767 15.3106C6.74106 15.053 6.55701 14.8557 6.33037 14.7459C6.10949 14.6389 5.84816 14.615 5.59715 14.6994C5.47743 14.7397 5.36103 14.7831 5.24786 14.8294C3.22626 15.6569 2.2347 17.4173 1.75357 18.8621C1.49662 19.6337 1.36993 20.3554 1.30679 20.8818C1.27505 21.1464 1.25893 21.3654 1.25072 21.5213C1.24662 21.5993 1.24448 21.6618 1.24337 21.7066L1.243 21.7226L1.24235 21.7605L1.2422 21.7771L1.24217 21.7827L1.24217 21.7856C1.24217 22.3221 1.67703 22.7579 2.2137 22.7579L2.2155 22.7579L2.22337 22.7578L2.23956 22.7577C2.25293 22.7575 2.27096 22.7572 2.29338 22.7567C2.33821 22.7555 2.40073 22.7534 2.47876 22.7493C2.63466 22.7411 2.85361 22.725 3.11822 22.6932C3.64462 22.6301 4.36636 22.5034 5.13797 22.2464C6.58274 21.7653 8.3431 20.7738 9.17063 18.7522C9.21696 18.639 9.26037 18.5226 9.30064 18.4029C9.30716 18.3835 9.31304 18.364 9.31827 18.3446Z"></path></svg>활동 팁</p><div class="starlight-aside__content"><ul>
+<li>1번 문제는 정답이 한 가지입니다. <code dir="auto">struct.pack("&#x3C;I", 0xCAFEBABE).hex()</code>로 검산할 수 있어요.</li>
+<li>2번 문제는 정답이 여러 개입니다. “칩 면적”, “비용”, “전력” 같은 키워드로 생각해보세요.</li>
+<li>3번 문제는 “CPU는 rip를 의심하지 않는다”라는 힌트에서 출발하세요.</li>
+</ul></div></aside>
+<details><summary>예시 답안 보기</summary>
+<ol>
+<li><code dir="auto">0x1000: be</code>, <code dir="auto">0x1001: ba</code>, <code dir="auto">0x1002: fe</code>, <code dir="auto">0x1003: ca</code>. 하위 바이트(be)가 낮은 주소에 들어갑니다.</li>
+<li>레지스터는 CPU 다이(die) 안에 실제 회로로 새겨지기 때문에 칩 면적을 많이 차지하고 비쌉니다. 또 개수가 많아지면 명령어에서 어느 레지스터를 쓸지 지정하는 비트 수도 늘어나야 합니다. 그래서 “자주 쓰는 몇 개만 레지스터에, 나머지는 메모리에” 두는 절충이 최선입니다.</li>
+<li>CPU는 매 사이클마다 <code dir="auto">rip</code>가 가리키는 주소에서 명령어를 가져와 그대로 실행합니다. 해커가 <code dir="auto">rip</code>를 자기 코드의 주소로 바꾸면, CPU는 그 코드를 “정상 프로그램”으로 믿고 실행합니다. 결과적으로 공격자는 프로그램의 권한(때로는 관리자 권한)으로 원하는 모든 명령을 실행할 수 있게 됩니다.</li>
+</ol>
+</details>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-연습-문제-3단계">🧩 연습 문제 (3단계)</h2><a class="sl-anchor-link" href="#-연습-문제-3단계"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🧩 연습 문제 (3단계)”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="기초-16진수엔디언-변환">기초: 16진수/엔디언 변환</h3><a class="sl-anchor-link" href="#기초-16진수엔디언-변환"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “기초: 16진수/엔디언 변환”</span></a></div>
+<p>정수 <code dir="auto">0xDEADBEEF</code>를 리틀엔디언 4바이트 바이트열로 만들어 <code dir="auto">hex()</code>로 출력하세요.</p>
+<details><summary>힌트</summary>
+<p><code dir="auto">struct.pack("&#x3C;I", ...)</code>를 사용하세요. 결과는 8자리 16진수 문자열이 됩니다.</p>
+</details>
+<details><summary>정답</summary>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;I</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">DEADBEEF</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#82AAFF;--1:#3B61B0">.</span><span style="--0:#B2CCD6;--1:#096E72">hex</span><span style="--0:#D6DEEB;--1:#403F53">())</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import structprint(struct.pack(&#x22;<I&#x22;, 0xDEADBEEF).hex())"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">efbeadde</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="efbeadde"><div></div></button></div></figure></div>
+<p><code dir="auto">DE AD BE EF</code>이 메모리 순서로는 <code dir="auto">EF BE AD DE</code>가 됩니다.</p>
+</details>
+<div class="sl-heading-wrapper level-h3"><h3 id="응용-바이트-배열을-주소로-해석하기">응용: 바이트 배열을 주소로 해석하기</h3><a class="sl-anchor-link" href="#응용-바이트-배열을-주소로-해석하기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “응용: 바이트 배열을 주소로 해석하기”</span></a></div>
+<p>아래 바이트열이 리틀엔디언 8바이트 주소라고 할 때, 원래 주소 값을 16진수로 출력하세요.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">b"\x40\x05\x40\x00\x00\x00\x00\x00"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="b&#x22;\x40\x05\x40\x00\x00\x00\x00\x00&#x22;"><div></div></button></div></figure></div>
+<details><summary>힌트</summary>
+<p><code dir="auto">struct.unpack("&#x3C;Q", raw)[0]</code>로 역변환할 수 있습니다. 반환값이 튜플이라 <code dir="auto">[0]</code>을 꼭 붙이세요.</p>
+</details>
+<details><summary>정답</summary>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">raw </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">b</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#F78C6C;--1:#AA0982">\x40\x05\x40\x00\x00\x00\x00\x00</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C5E478;--1:#3B61B0">hex</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">struct.</span><span style="--0:#B2CCD6;--1:#096E72">unpack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;Q</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> raw</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#D9F5DD;--1:#111111">[</span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D9F5DD;--1:#111111">]</span><span style="--0:#D6DEEB;--1:#403F53">))</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import structraw = b&#x22;\x40\x05\x40\x00\x00\x00\x00\x00&#x22;print(hex(struct.unpack(&#x22;<Q&#x22;, raw)[0]))"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x400540</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="0x400540"><div></div></button></div></figure></div>
+</details>
+<div class="sl-heading-wrapper level-h3"><h3 id="도전-페이로드-조립">도전: 페이로드 조립</h3><a class="sl-anchor-link" href="#도전-페이로드-조립"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “도전: 페이로드 조립”</span></a></div>
+<p>함수 <code dir="auto">win()</code>의 주소가 <code dir="auto">0x4011a6</code>이고, 취약한 버퍼의 크기는 40바이트입니다. “A를 40개 채우고, 그 뒤에 8바이트짜리 가짜 rbp(아무 값 0), 그 뒤에 리틀엔디언으로 <code dir="auto">win</code> 주소”를 담는 페이로드를 Python으로 조립해 <code dir="auto">hex()</code>로 출력하세요.</p>
+<details><summary>힌트</summary>
+<ul>
+<li><code dir="auto">b"A" * 40</code>으로 40바이트 A를 만들 수 있습니다.</li>
+<li><code dir="auto">struct.pack("&#x3C;Q", 0)</code>으로 8바이트 0을 만듭니다.</li>
+<li>바이트열은 <code dir="auto">+</code>로 이어붙입니다.</li>
+<li>이 구조는 다음 주 어셈블리를 배우면 왜 이런 모양인지 완벽히 이해됩니다.</li>
+</ul>
+</details>
+<details><summary>정답</summary>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="python"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">import</span><span style="--0:#D6DEEB;--1:#403F53"> struct</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">win_addr </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">0x</span><span style="--0:#F78C6C;--1:#AA0982">4011a6</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">payload  </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">b</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">A</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">*</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">40</span><span style="--0:#D6DEEB;--1:#403F53">                      </span><span style="--0:#919F9F;--1:#5F636F"># 버퍼 채우기</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">payload </span><span style="--0:#C792EA;--1:#8844AE">+=</span><span style="--0:#D6DEEB;--1:#403F53"> struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;Q</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">)           </span><span style="--0:#919F9F;--1:#5F636F"># 가짜 rbp (saved base pointer)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">payload </span><span style="--0:#C792EA;--1:#8844AE">+=</span><span style="--0:#D6DEEB;--1:#403F53"> struct.</span><span style="--0:#B2CCD6;--1:#096E72">pack</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">&#x3C;Q</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> win_addr</span><span style="--0:#D6DEEB;--1:#403F53">)    </span><span style="--0:#919F9F;--1:#5F636F"># 덮어쓸 return address == rip</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C5E478;--1:#3B61B0">len</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">payload</span><span style="--0:#D6DEEB;--1:#403F53">)</span><span style="--0:#D9F5DD;--1:#111111">,</span><span style="--0:#82AAFF;--1:#3B61B0"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">bytes</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">print</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#82AAFF;--1:#3B61B0">payload.</span><span style="--0:#B2CCD6;--1:#096E72">hex</span><span style="--0:#D6DEEB;--1:#403F53">())</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="import structwin_addr = 0x4011a6payload  = b&#x22;A&#x22; * 40                      # 버퍼 채우기payload += struct.pack(&#x22;<Q&#x22;, 0)           # 가짜 rbp (saved base pointer)payload += struct.pack(&#x22;<Q&#x22;, win_addr)    # 덮어쓸 return address == ripprint(len(payload), &#x22;bytes&#x22;)print(payload.hex())"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">56 bytes</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">41414141414141414141414141414141414141414141414141414141414141414141414141414141</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0000000000000000a611400000000000</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="56 bytes414141414141414141414141414141414141414141414141414141414141414141414141414141410000000000000000a611400000000000"><div></div></button></div></figure></div>
+<p>(실제 출력은 한 줄로 이어져 나옵니다.) 맨 뒤의 <code dir="auto">a611400000000000</code>이 바로 <code dir="auto">0x4011a6</code>을 리틀엔디언으로 뒤집은 것입니다. 이게 앞으로 여러분이 수없이 짜게 될 <strong>ret2win 페이로드</strong>의 뼈대입니다.</p>
+</details>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-실무에서는-이렇게-씁니다">💼 실무에서는 이렇게 씁니다</h2><a class="sl-anchor-link" href="#-실무에서는-이렇게-씁니다"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “💼 실무에서는 이렇게 씁니다”</span></a></div>
+<p>오늘 배운 내용이 실제로 어디에 쓰일까요?</p>
+<ul>
+<li><strong>보안 엔지니어 / 버그 헌터</strong>: CTF 문제를 풀거나 실제 CVE 취약점을 분석할 때 매일같이 <code dir="auto">xxd</code>, <code dir="auto">hexdump</code>, <code dir="auto">struct.pack</code>을 씁니다. 메모리 덤프에서 주소 패턴을 눈으로 찾아내는 능력이 기본기입니다.</li>
+<li><strong>임베디드/펌웨어 개발자</strong>: 네트워크 패킷, 파일 포맷 파싱 시 엔디언 변환을 수시로 합니다. TCP/IP 헤더는 빅엔디언, 로컬 CPU는 리틀엔디언 — <code dir="auto">htonl()</code>, <code dir="auto">ntohl()</code> 함수를 쓰는 이유가 바로 이것입니다.</li>
+<li><strong>시스템 프로그래머</strong>: 디버거(gdb, lldb)를 띄우면 화면 가득 레지스터 이름이 뜹니다. rax, rdi, rsp를 모르면 한 줄도 읽을 수 없습니다.</li>
+<li><strong>데이터 분석가도 마주칩니다</strong>: <code dir="auto">numpy</code>로 바이너리 파일을 읽을 때 <code dir="auto">dtype='&#x3C;i4'</code>(리틀엔디언 int32) 같은 표기를 만납니다. 오늘 배운 개념 그대로입니다.</li>
+</ul>
+<p>즉, 오늘 배운 내용은 포너블만을 위한 게 아니라 <strong>“바이너리 데이터를 다루는 모든 개발자의 공용어”</strong> 입니다.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-형성-평가">📝 형성 평가</h2><a class="sl-anchor-link" href="#-형성-평가"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📝 형성 평가”</span></a></div>
+<div class="assessment" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-형성-평가-1">📝 형성 평가</h3><a class="sl-anchor-link" href="#-형성-평가-1"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📝 형성 평가”</span></a></div>
+<p><strong>객관식 1.</strong> CPU가 한 명령어를 처리하는 기본 사이클을 올바르게 나열한 것은?</p>
+<p>① Execute → Fetch → Decode<br>
+② Fetch → Execute → Decode<br>
+③ Fetch → Decode → Execute<br>
+④ Decode → Fetch → Execute</p>
+<details><summary>정답 확인</summary>
+<p><strong>정답: ③</strong></p>
+<p>CPU는 <code dir="auto">rip</code>가 가리키는 주소에서 명령어를 <strong>가져오고(Fetch)</strong>, 그게 무슨 뜻인지 <strong>해석하고(Decode)</strong>, 실제로 <strong>실행(Execute)</strong> 합니다. 이 주기가 초당 수십억 번 반복됩니다.</p>
+</details>
+<p><strong>객관식 2.</strong> 정수 <code dir="auto">0x11223344</code>(4바이트)를 리틀엔디언으로 메모리에 저장했을 때, 낮은 주소부터의 바이트 순서로 올바른 것은?</p>
+<p>① 11 22 33 44<br>
+② 44 33 22 11<br>
+③ 33 44 11 22<br>
+④ 22 11 44 33</p>
+<details><summary>정답 확인</summary>
+<p><strong>정답: ②</strong></p>
+<p>리틀엔디언은 “하위 바이트가 낮은 주소”입니다. <code dir="auto">0x11223344</code>에서 하위 바이트는 <code dir="auto">0x44</code>이므로 가장 낮은 주소에 <code dir="auto">44</code>, 그다음 <code dir="auto">33</code>, <code dir="auto">22</code>, <code dir="auto">11</code> 순서로 저장됩니다. <code dir="auto">struct.pack("&#x3C;I", 0x11223344).hex()</code>로 확인하면 <code dir="auto">44332211</code>이 나옵니다.</p>
+</details>
+<p><strong>객관식 3.</strong> 리눅스 x86-64 호출 규약에서 C 함수 <code dir="auto">f(a, b, c)</code>를 호출할 때 <code dir="auto">a</code>, <code dir="auto">b</code>, <code dir="auto">c</code>가 각각 들어가는 레지스터로 올바른 것은?</p>
+<p>① rax, rbx, rcx<br>
+② rdi, rsi, rdx<br>
+③ rsp, rbp, rip<br>
+④ r1, r2, r3</p>
+<details><summary>정답 확인</summary>
+<p><strong>정답: ②</strong></p>
+<p>리눅스 x86-64에서 첫 6개 정수/포인터 인자는 순서대로 <strong>rdi, rsi, rdx, rcx, r8, r9</strong>에 들어갑니다. 반환값은 rax로 돌아옵니다. 이건 앞으로 수없이 등장하니 반드시 외우세요.</p>
+</details>
+<p><strong>서술형 1.</strong> “해커가 <code dir="auto">rip</code> 레지스터의 값을 조작할 수 있게 되면 왜 심각한 보안 사고인가?”를 (1) <code dir="auto">rip</code>의 역할, (2) CPU의 동작 방식, (3) 공격자의 이득 세 가지 관점에서 서술하세요.</p>
+<details><summary>예시 답안</summary>
+<p>(1) <code dir="auto">rip</code>는 “CPU가 다음에 실행할 명령어의 메모리 주소”를 담고 있는 레지스터입니다. 즉, 프로그램 실행 흐름의 ‘현재 위치’를 결정합니다.</p>
+<p>(2) CPU는 매 사이클마다 <code dir="auto">rip</code>가 가리키는 주소에서 명령어를 읽어와 그대로 실행합니다. CPU는 그 주소가 “정상적인 코드”인지 검증하지 않습니다 — 명령어 포맷만 맞으면 무조건 실행합니다.</p>
+<p>(3) 따라서 공격자가 <code dir="auto">rip</code>를 자신이 준비한 코드(쉘코드)나 원하는 함수(예: <code dir="auto">system("/bin/sh")</code>)의 주소로 덮어쓸 수 있다면, 프로그램의 권한으로 임의 명령을 실행할 수 있습니다. 이를 <strong>임의 코드 실행(Arbitrary Code Execution)</strong> 이라고 하며, 대부분의 원격 해킹 공격의 최종 목표입니다.</p>
+</details>
+<p><strong>자기점검 체크리스트</strong></p>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled> CPU·레지스터·메모리의 역할을 ‘공장·작업대·창고’ 비유로 설명할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> 16진수 한 자리, 두 자리가 각각 몇 비트/바이트인지 즉답할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> 임의의 4바이트/8바이트 정수를 리틀엔디언 바이트열로 변환할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> rax, rdi, rsi, rsp, rip의 이름과 주된 용도를 하나씩 말할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> “rip를 장악하면 왜 위험한가?”라는 질문에 한 문단으로 답할 수 있다</li>
+</ul>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-성찰">💭 성찰</h2><a class="sl-anchor-link" href="#-성찰"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “💭 성찰”</span></a></div>
+<p>아래 질문에 자유롭게 답해보세요. 학습 노트에 적어두면 다음 주 어셈블리 수업에서 훨씬 잘 이해됩니다.</p>
+<ul>
+<li>오늘 배운 것 중 가장 “어, 이게 이렇게 돌아가는 거였어?” 싶었던 대목은 무엇인가요?</li>
+<li>실습에서 <code dir="auto">xxd</code>로 메모리를 들여다봤을 때, 예상과 달랐던 부분이 있었나요?</li>
+<li>레지스터 6개(rdi, rsi, rdx, rcx, r8, r9)를 외우는 나만의 암기법을 만들어본다면?</li>
+<li>아직 “왜 이렇게 설계했을까?” 궁금한 부분은 무엇인가요? (리틀엔디언, 레지스터 개수, 호출 규약 등)</li>
+</ul>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-다음-차시-미리보기">🔗 다음 차시 미리보기</h2><a class="sl-anchor-link" href="#-다음-차시-미리보기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔗 다음 차시 미리보기”</span></a></div>
+<p>다음 주에는 드디어 <strong>어셈블리어</strong>의 세계로 들어갑니다. 오늘 만난 rax, rdi, rsp, rip가 실제로 어떤 명령어와 함께 춤을 추는지, <code dir="auto">mov</code>, <code dir="auto">push</code>, <code dir="auto">pop</code>, <code dir="auto">call</code>, <code dir="auto">ret</code> 같은 기본 명령어를 직접 읽고 써봅니다. C 코드 한 줄이 어셈블리 몇 줄로 변환되는지 <code dir="auto">gcc -S</code>로 들여다보면, 오늘 배운 퍼즐 조각들이 한꺼번에 맞춰지는 순간이 옵니다.</p>
+<blockquote>
+<p><strong>다음 주의 질문</strong>: “C 소스의 <code dir="auto">return 0;</code> 한 줄은, CPU 입장에서 대체 몇 개의 명령어로 쪼개질까요? 그리고 그 중 어떤 명령어가 해커의 ‘출입문’이 될까요?”</p>
+</blockquote> </div> <footer class="sl-flex astro-3yyafb3n"> <div class="meta sl-flex astro-3yyafb3n">   </div> <div class="pagination-links print:hidden astro-u2l5gyhi" dir="ltr"> <a href="/pwnable/chapter01/" rel="prev" class="astro-u2l5gyhi"> <svg aria-hidden="true" class="astro-u2l5gyhi astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg> <span class="astro-u2l5gyhi"> 이전 페이지 <br class="astro-u2l5gyhi"> <span class="link-title astro-u2l5gyhi">1주차: 포너블의 세계로 - WSL 환경 구축과 첫 바이너리 실행</span> </span> </a> <a href="/pwnable/chapter03/" rel="next" class="astro-u2l5gyhi"> <svg aria-hidden="true" class="astro-u2l5gyhi astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg> <span class="astro-u2l5gyhi"> 다음 페이지 <br class="astro-u2l5gyhi"> <span class="link-title astro-u2l5gyhi">3주차: 프로세스 메모리 지도 - 스택·힙·코드 영역 탐험</span> </span> </a> </div>   </footer>  </div> </div>   </main> </div> </div>  </div> </div>  </body></html>

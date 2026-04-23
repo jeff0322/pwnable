@@ -1,0 +1,889 @@
+<!DOCTYPE html><html lang="ko" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar class="astro-bguv2lll"> <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>6주차: GDB와 pwndbg로 바이너리 X-ray 촬영하기 | 포너블 기초자료</title><link rel="canonical" href="https://jeff0322.github.io/pwnable/chapter06/"/><link rel="sitemap" href="/pwnable/sitemap-index.xml"/><script type="module" src="/pwnable/mermaid-init.js"></script><script type="module" src="/pwnable/toc-toggle.js"></script><link rel="shortcut icon" href="/pwnable/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v5.18.1"/><meta name="generator" content="Starlight v0.34.8"/><meta property="og:title" content="6주차: GDB와 pwndbg로 바이너리 X-ray 촬영하기"/><meta property="og:type" content="article"/><meta property="og:url" content="https://jeff0322.github.io/pwnable/chapter06/"/><meta property="og:locale" content="ko"/><meta property="og:description"/><meta property="og:site_name" content="포너블 기초자료"/><meta name="twitter:card" content="summary_large_image"/><script>
+	window.StarlightThemeProvider = (() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+		return {
+			updatePickers(theme = storedTheme || 'auto') {
+				document.querySelectorAll('starlight-theme-select').forEach((picker) => {
+					const select = picker.querySelector('select');
+					if (select) select.value = theme;
+					/** @type {HTMLTemplateElement | null} */
+					const tmpl = document.querySelector(`#theme-icons`);
+					const newIcon = tmpl && tmpl.content.querySelector('.' + theme);
+					if (newIcon) {
+						const oldIcon = picker.querySelector('svg.label-icon');
+						if (oldIcon) {
+							oldIcon.replaceChildren(...newIcon.cloneNode(true).childNodes);
+						}
+					}
+				});
+			},
+		};
+	})();
+</script><template id="theme-icons"><svg aria-hidden="true" class="light astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg aria-hidden="true" class="dark astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg aria-hidden="true" class="auto astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></template><link rel="stylesheet" href="/pwnable/_astro/print.DNXP8c50.css" media="print"><link rel="stylesheet" href="/pwnable/_astro/index.BhkyVLz7.css"><script type="module" src="/pwnable/_astro/page.B1D-nYk3.js"></script></head> <body class="astro-bguv2lll"> <a href="#_top" class="astro-7q3lir66">콘텐츠로 이동</a>  <div class="page sl-flex astro-vrdttmbt"> <header class="header astro-vrdttmbt"><div class="header astro-kmkmnagf"> <div class="title-wrapper sl-flex astro-kmkmnagf"> <a href="/pwnable/" class="site-title sl-flex astro-m46x6ez3">  <span class="astro-m46x6ez3" translate="no"> 포너블 기초자료 </span> </a>  </div> <div class="sl-flex print:hidden astro-kmkmnagf"> <site-search class="astro-kmkmnagf astro-v37mnknz" data-translations="{&#34;placeholder&#34;:&#34;검색&#34;}"> <button data-open-modal disabled aria-label="검색" aria-keyshortcuts="Control+K" class="astro-v37mnknz"> <svg aria-hidden="true" class="astro-v37mnknz astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg> <span class="sl-hidden md:sl-block astro-v37mnknz" aria-hidden="true">검색</span> <kbd class="sl-hidden md:sl-flex astro-v37mnknz" style="display: none;"> <kbd class="astro-v37mnknz">Ctrl</kbd><kbd class="astro-v37mnknz">K</kbd> </kbd> </button> <dialog style="padding:0" aria-label="검색" class="astro-v37mnknz"> <div class="dialog-frame sl-flex astro-v37mnknz">  <button data-close-modal class="sl-flex md:sl-hidden astro-v37mnknz"> 취소 </button> <div class="search-container astro-v37mnknz"> <div id="starlight__search" class="astro-v37mnknz"></div> </div> </div> </dialog> </site-search>  <script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script> <script type="module" src="/pwnable/_astro/Search.astro_astro_type_script_index_0_lang.WYG7IwSm.js"></script>   </div> <div class="sl-hidden md:sl-flex print:hidden right-group astro-kmkmnagf"> <div class="sl-flex social-icons astro-kmkmnagf">  </div> <starlight-theme-select>  <label style="--sl-select-width: 6.25em" class="astro-4yphtoen"> <span class="sr-only astro-4yphtoen">테마 선택</span> <svg aria-hidden="true" class="icon label-icon astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg> <select value="auto" autocomplete="off" class="astro-4yphtoen"> <option value="dark" class="astro-4yphtoen">어두운 테마</option><option value="light" class="astro-4yphtoen">밝은 테마</option><option value="auto" selected class="astro-4yphtoen">자동</option> </select> <svg aria-hidden="true" class="icon caret astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg> </label>  </starlight-theme-select>  <script>
+	StarlightThemeProvider.updatePickers();
+</script> <script type="module">const r="starlight-theme",o=e=>e==="auto"||e==="dark"||e==="light"?e:"auto",c=()=>o(typeof localStorage<"u"&&localStorage.getItem(r));function n(e){typeof localStorage<"u"&&localStorage.setItem(r,e==="light"||e==="dark"?e:"")}const l=()=>matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";function t(e){StarlightThemeProvider.updatePickers(e),document.documentElement.dataset.theme=e==="auto"?l():e,n(e)}matchMedia("(prefers-color-scheme: light)").addEventListener("change",()=>{c()==="auto"&&t("auto")});class s extends HTMLElement{constructor(){super(),t(c()),this.querySelector("select")?.addEventListener("change",a=>{a.currentTarget instanceof HTMLSelectElement&&t(o(a.currentTarget.value))})}}customElements.define("starlight-theme-select",s);</script> <script type="module">class s extends HTMLElement{constructor(){super();const e=this.querySelector("select");e&&(e.addEventListener("change",t=>{t.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=t.currentTarget.value)}),window.addEventListener("pageshow",t=>{if(!t.persisted)return;const n=e.querySelector("option[selected]")?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}}customElements.define("starlight-lang-select",s);</script> </div> </div> </header> <nav class="sidebar print:hidden astro-vrdttmbt" aria-label="메인"> <starlight-menu-button class="print:hidden astro-jif73yzw"> <button aria-expanded="false" aria-label="메뉴" aria-controls="starlight__sidebar" class="sl-flex md:sl-hidden astro-jif73yzw"> <svg aria-hidden="true" class="open-menu astro-jif73yzw astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg> <svg aria-hidden="true" class="close-menu astro-jif73yzw astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg> </button> </starlight-menu-button> <script type="module">class s extends HTMLElement{constructor(){super(),this.btn=this.querySelector("button"),this.btn.addEventListener("click",()=>this.toggleExpanded());const t=this.closest("nav");t&&t.addEventListener("keyup",e=>this.closeOnEscape(e))}setExpanded(t){this.setAttribute("aria-expanded",String(t)),document.body.toggleAttribute("data-mobile-menu-expanded",t)}toggleExpanded(){this.setExpanded(this.getAttribute("aria-expanded")!=="true")}closeOnEscape(t){t.code==="Escape"&&(this.setExpanded(!1),this.btn.focus())}}customElements.define("starlight-menu-button",s);</script>   <div id="starlight__sidebar" class="sidebar-pane astro-vrdttmbt"> <div class="sidebar-content sl-flex astro-vrdttmbt"> <sl-sidebar-state-persist data-hash="09zz56v" class="astro-kku4brbg"> <script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script>  <ul class="top-level astro-3ii7xxms"> <li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="0"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 1. 포너블 시작하기 - 환경 구축과 컴퓨터의 기초</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter01/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">1주차: 포너블의 세계로 - WSL 환경 구축과 첫 바이너리 실행</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter02/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">2주차: 컴퓨터는 어떻게 프로그램을 실행하는가 - CPU·레지스터·메모리 개념</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter03/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">3주차: 프로세스 메모리 지도 - 스택·힙·코드 영역 탐험</span>  </a> </li> </ul>  </details> </li><li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="1"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 2. 기계의 언어 배우기 - 어셈블리와 디버깅</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter04/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">4주차: 어셈블리 읽기 - mov·add·jmp로 해석하는 기계어</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter05/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">5주차: 어셈블리 쓰기 - 함수 호출과 스택 프레임 직접 만들기</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter06/" aria-current="page" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">6주차: GDB와 pwndbg로 바이너리 X-ray 촬영하기</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter07/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">7주차: pwntools 기초 - 익스플로잇 자동화의 첫걸음</span>  </a> </li> </ul>  </details> </li><li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="2"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 3. 스택을 부수다 - Buffer Overflow와 보호기법 우회</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter08/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">8주차: 셸코드 작성 - 내 손으로 만드는 /bin/sh 실행 코드</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter09/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">9주차: Stack Buffer Overflow - return address를 장악하라</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter10/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">10주차: Stack Canary - 스택의 경비병과 그 빈틈</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter11/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">11주차: Return Oriented Programming - 가젯으로 쌓아올리는 공격 체인</span>  </a> </li> </ul>  </details> </li><li class="astro-3ii7xxms"> <details open class="astro-3ii7xxms"> <sl-sidebar-restore data-index="3"></sl-sidebar-restore> <summary class="astro-3ii7xxms"> <div class="group-label astro-3ii7xxms"> <span class="large astro-3ii7xxms">Part 4. 더 넓은 취약점의 세계 - 입문자를 위한 다양한 버그</span>  </div> <svg aria-hidden="true" class="caret astro-3ii7xxms astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg> </summary> <ul class="astro-3ii7xxms"> <li class="astro-3ii7xxms"> <a href="/pwnable/chapter12/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">12주차: Out-Of-Bounds와 자료형의 함정 - 인덱스 하나가 만드는 재앙</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter13/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">13주차: Command Injection과 경로 조작 - 바이너리 너머 시스템 공격</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter14/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">14주차: Use-After-Free와 Double Free - 해제된 메모리의 유령</span>  </a> </li><li class="astro-3ii7xxms"> <a href="/pwnable/chapter15/" aria-current="false" class="astro-3ii7xxms"> <span class="astro-3ii7xxms">15주차: Format String Bug와 종합 CTF - 한 학기를 증명하는 실전</span>  </a> </li> </ul>  </details> </li> </ul>   <script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script> </sl-sidebar-state-persist>  <div class="md:sl-hidden"> <div class="mobile-preferences sl-flex astro-wu23bvmt"> <div class="social-icons astro-wu23bvmt">  </div> <starlight-theme-select>  <label style="--sl-select-width: 6.25em" class="astro-4yphtoen"> <span class="sr-only astro-4yphtoen">테마 선택</span> <svg aria-hidden="true" class="icon label-icon astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg> <select value="auto" autocomplete="off" class="astro-4yphtoen"> <option value="dark" class="astro-4yphtoen">어두운 테마</option><option value="light" class="astro-4yphtoen">밝은 테마</option><option value="auto" selected class="astro-4yphtoen">자동</option> </select> <svg aria-hidden="true" class="icon caret astro-4yphtoen astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg> </label>  </starlight-theme-select>  <script>
+	StarlightThemeProvider.updatePickers();
+</script>   </div>  </div> </div> </div> </nav> <div class="main-frame astro-vrdttmbt">  <script type="module">const a=document.getElementById("starlight__sidebar"),n=a?.querySelector("sl-sidebar-state-persist"),o="sl-sidebar-state",i=()=>{let t=[];const e=n?.dataset.hash||"";try{const s=sessionStorage.getItem(o),r=JSON.parse(s||"{}");Array.isArray(r.open)&&r.hash===e&&(t=r.open)}catch{}return{hash:e,open:t,scroll:a?.scrollTop||0}},c=t=>{try{sessionStorage.setItem(o,JSON.stringify(t))}catch{}},d=()=>c(i()),l=(t,e)=>{const s=i();s.open[e]=t,c(s)};n?.addEventListener("click",t=>{if(!(t.target instanceof Element))return;const e=t.target.closest("summary")?.closest("details");if(!e)return;const s=e.querySelector("sl-sidebar-restore"),r=parseInt(s?.dataset.index||"");isNaN(r)||l(!e.open,r)});addEventListener("visibilitychange",()=>{document.visibilityState==="hidden"&&d()});addEventListener("pageHide",d);</script> <div class="lg:sl-flex astro-67yu43on"> <aside class="right-sidebar-container print:hidden astro-67yu43on"> <div class="right-sidebar astro-67yu43on"> <script type="module" src="/pwnable/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C181hMzK.js"></script><script type="module" src="/pwnable/_astro/TableOfContents.astro_astro_type_script_index_0_lang.CKWWgpjV.js"></script><div class="lg:sl-hidden astro-pb3aqygn"><mobile-starlight-toc data-min-h="2" data-max-h="3" class="astro-doynk5tl"><nav aria-labelledby="starlight__on-this-page--mobile" class="astro-doynk5tl"><details id="starlight__mobile-toc" class="astro-doynk5tl"><summary id="starlight__on-this-page--mobile" class="sl-flex astro-doynk5tl"><div class="toggle sl-flex astro-doynk5tl">목차<svg aria-hidden="true" class="caret astro-doynk5tl astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></div><span class="display-current astro-doynk5tl"></span></summary><div class="dropdown astro-doynk5tl"><ul class="isMobile astro-g2bywc46" style="--depth: 0;"> <li class="astro-g2bywc46" style="--depth: 0;"> <a href="#_top" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">개요</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-이-차시의-핵심-주제" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🎯 이 차시의 핵심 주제</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-gdb의-시선" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔬 GDB의 시선</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-pwndbg의-파워" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🎨 pwndbg의 파워</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-크랙미-돌파" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧩 크랙미 돌파</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-명령어-치트시트" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 명령어 치트시트</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#️-수업-흐름" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">⏱️ 수업 흐름</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-핵심-개념" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📚 핵심 개념</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-1-printf-디버깅의-한계와-디버거의-탄생" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔬 개념 1: printf 디버깅의 한계와 디버거의 탄생</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-2-gdb-vs-pwndbg--왜-굳이-확장을" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🎨 개념 2: GDB vs pwndbg — 왜 굳이 확장을?</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-3-브레이크포인트와-단일-단계-실행" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧭 개념 3: 브레이크포인트와 단일 단계 실행</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-4-메모리-관찰의-x-ray-x-명령" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔍 개념 4: 메모리 관찰의 X-ray, x 명령</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실습-활동" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔧 실습 활동</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-0-환경-준비-5분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 0: 환경 준비 (5분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-1-gdb-첫-만남--hello-디버깅-15분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 1: GDB 첫 만남 — hello 디버깅 (15분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-2-어셈블리-레벨로-내려가기-10분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 2: 어셈블리 레벨로 내려가기 (10분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-3-pwndbg로-같은-작업-10분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 3: pwndbg로 같은 작업 (10분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-4-크랙미--비밀번호를-x-ray로-훔치기-40분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 4: 크랙미 — 비밀번호를 X-ray로 훔치기 (40분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-에러-경험-자주-걸리는-함정들" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧪 에러 경험: 자주 걸리는 함정들</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-탐구-활동-짝-실습-10분" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🤔 탐구 활동: 짝 실습 (10분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-gdb--pwndbg-치트시트" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📋 GDB / pwndbg 치트시트</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실행-제어" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실행 제어</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#브레이크포인트" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">브레이크포인트</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#관찰" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">관찰</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#pwndbg-전용" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">pwndbg 전용</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실무에서는-이렇게-씁니다" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🏢 실무에서는 이렇게 씁니다</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-형성-평가" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📝 형성 평가</span> </a> <ul class="isMobile astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-형성-평가-1" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 형성 평가</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-성찰" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">💭 성찰</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-참고-자료" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔗 참고 자료</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-복습-과제-선택" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🏠 복습 과제 (선택)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#자기점검" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">자기점검</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-다음-차시-미리보기" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔗 다음 차시 미리보기</span> </a>  </li> </ul> </div></details></nav></mobile-starlight-toc></div><div class="right-sidebar-panel sl-hidden lg:sl-block astro-pb3aqygn"><div class="sl-container astro-pb3aqygn"><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">목차</h2><ul class="astro-g2bywc46" style="--depth: 0;"> <li class="astro-g2bywc46" style="--depth: 0;"> <a href="#_top" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">개요</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-이-차시의-핵심-주제" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🎯 이 차시의 핵심 주제</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-gdb의-시선" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔬 GDB의 시선</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-pwndbg의-파워" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🎨 pwndbg의 파워</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-크랙미-돌파" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧩 크랙미 돌파</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-명령어-치트시트" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 명령어 치트시트</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#️-수업-흐름" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">⏱️ 수업 흐름</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-핵심-개념" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📚 핵심 개념</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-1-printf-디버깅의-한계와-디버거의-탄생" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔬 개념 1: printf 디버깅의 한계와 디버거의 탄생</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-2-gdb-vs-pwndbg--왜-굳이-확장을" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🎨 개념 2: GDB vs pwndbg — 왜 굳이 확장을?</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-3-브레이크포인트와-단일-단계-실행" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧭 개념 3: 브레이크포인트와 단일 단계 실행</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-개념-4-메모리-관찰의-x-ray-x-명령" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🔍 개념 4: 메모리 관찰의 X-ray, x 명령</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실습-활동" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔧 실습 활동</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-0-환경-준비-5분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 0: 환경 준비 (5분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-1-gdb-첫-만남--hello-디버깅-15분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 1: GDB 첫 만남 — hello 디버깅 (15분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-2-어셈블리-레벨로-내려가기-10분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 2: 어셈블리 레벨로 내려가기 (10분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-3-pwndbg로-같은-작업-10분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 3: pwndbg로 같은 작업 (10분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#step-4-크랙미--비밀번호를-x-ray로-훔치기-40분" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">Step 4: 크랙미 — 비밀번호를 X-ray로 훔치기 (40분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-에러-경험-자주-걸리는-함정들" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">🧪 에러 경험: 자주 걸리는 함정들</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-탐구-활동-짝-실습-10분" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🤔 탐구 활동: 짝 실습 (10분)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-gdb--pwndbg-치트시트" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📋 GDB / pwndbg 치트시트</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#실행-제어" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">실행 제어</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#브레이크포인트" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">브레이크포인트</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#관찰" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">관찰</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 1;"> <a href="#pwndbg-전용" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">pwndbg 전용</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-실무에서는-이렇게-씁니다" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🏢 실무에서는 이렇게 씁니다</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-형성-평가" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">📝 형성 평가</span> </a> <ul class="astro-g2bywc46" style="--depth: 1;"> <li class="astro-g2bywc46" style="--depth: 1;"> <a href="#-형성-평가-1" class="astro-g2bywc46" style="--depth: 1;"> <span class="astro-g2bywc46" style="--depth: 1;">📝 형성 평가</span> </a>  </li> </ul>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-성찰" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">💭 성찰</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-참고-자료" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔗 참고 자료</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-복습-과제-선택" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🏠 복습 과제 (선택)</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#자기점검" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">자기점검</span> </a>  </li><li class="astro-g2bywc46" style="--depth: 0;"> <a href="#-다음-차시-미리보기" class="astro-g2bywc46" style="--depth: 0;"> <span class="astro-g2bywc46" style="--depth: 0;">🔗 다음 차시 미리보기</span> </a>  </li> </ul> </nav></starlight-toc></div></div> </div> </aside> <div class="main-pane astro-67yu43on">  <main data-pagefind-body class="astro-bguv2lll" lang="ko" dir="ltr">    <div class="content-panel astro-7nkwcw3z"> <div class="sl-container astro-7nkwcw3z"> <h1 id="_top" class="astro-j6tvhyss">6주차: GDB와 pwndbg로 바이너리 X-ray 촬영하기</h1>  </div> </div>  <div class="content-panel astro-7nkwcw3z"> <div class="sl-container astro-7nkwcw3z"> <div class="sl-markdown-content"> <div class="lesson-banner" markdown="">
+<p><strong>⏰ 2시간</strong> · GDB · pwndbg · 브레이크포인트 · 메모리 덤프 · <strong>난이도</strong> ●●●○○</p>
+<p><strong>학습목표</strong>: GDB의 핵심 명령어를 사용해 바이너리의 실행 흐름을 단계별로 추적할 수 있다. pwndbg로 레지스터·스택·디스어셈블리를 동시에 관찰하며 크랙미 문제를 풀 수 있다.</p>
+<blockquote>
+<p><strong>오늘의 질문</strong>: “의사는 X-ray로 뼈 속을 들여다봅니다. 그런데 실행 중인 프로그램 속은 어떻게 들여다볼까요? 변수 값, 함수 호출, 메모리의 바이트 하나하나를 실시간으로 관찰할 수 있다면 — 여러분은 어떤 비밀을 캐낼 건가요?”</p>
+</blockquote>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-이-차시의-핵심-주제">🎯 이 차시의 핵심 주제</h2><a class="sl-anchor-link" href="#-이-차시의-핵심-주제"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🎯 이 차시의 핵심 주제”</span></a></div>
+<div class="cards-grid" markdown="">
+<div class="card card-orange" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-gdb의-시선">🔬 GDB의 시선</h3><a class="sl-anchor-link" href="#-gdb의-시선"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔬 GDB의 시선”</span></a></div>
+<p>printf 없이도 프로그램 내부를 들여다보는 디버거의 원리와 핵심 명령어</p>
+</div>
+<div class="card card-purple" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-pwndbg의-파워">🎨 pwndbg의 파워</h3><a class="sl-anchor-link" href="#-pwndbg의-파워"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🎨 pwndbg의 파워”</span></a></div>
+<p>포너블 해커들이 사랑하는 GDB 확장 — 한 화면에 모든 것을 담다</p>
+</div>
+<div class="card card-blue" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-크랙미-돌파">🧩 크랙미 돌파</h3><a class="sl-anchor-link" href="#-크랙미-돌파"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🧩 크랙미 돌파”</span></a></div>
+<p>“비밀번호를 맞춰라” 바이너리에 브레이크포인트를 걸고 메모리에서 정답을 꺼내는 실습</p>
+</div>
+<div class="card card-red" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-명령어-치트시트">📝 명령어 치트시트</h3><a class="sl-anchor-link" href="#-명령어-치트시트"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📝 명령어 치트시트”</span></a></div>
+<p>앞으로 15주 내내 옆에 두고 쓸 GDB/pwndbg 단축 명령어 정리</p>
+</div>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="️-수업-흐름">⏱️ 수업 흐름</h2><a class="sl-anchor-link" href="#️-수업-흐름"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “⏱️ 수업 흐름”</span></a></div>
+<div class="steps" markdown="">
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="도입-왜-printf로는-부족한가-15분">도입: 왜 printf로는 부족한가? (15분)</h4><a class="sl-anchor-link" href="#도입-왜-printf로는-부족한가-15분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “도입: 왜 printf로는 부족한가? (15분)”</span></a></div>
+<p>printf 디버깅의 한계를 체감하고, 디버거가 왜 필수 도구인지 이해합니다. GDB와 pwndbg 환경을 확인하고 실습 바이너리를 빌드합니다.</p>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="탐구-gdb-6대-명령어-익히기-30분">탐구: GDB 6대 명령어 익히기 (30분)</h4><a class="sl-anchor-link" href="#탐구-gdb-6대-명령어-익히기-30분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “탐구: GDB 6대 명령어 익히기 (30분)”</span></a></div>
+<p>break, run, si, ni, x, info — 이 여섯 개 명령어가 디버깅의 99%를 해결합니다. 간단한 C 프로그램으로 각 명령어를 직접 쳐봅니다.</p>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="체험-pwndbg로-화면이-달라지다-25분">체험: pwndbg로 화면이 달라지다 (25분)</h4><a class="sl-anchor-link" href="#체험-pwndbg로-화면이-달라지다-25분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “체험: pwndbg로 화면이 달라지다 (25분)”</span></a></div>
+<p>같은 바이너리를 pwndbg로 열었을 때 달라지는 화면 구성(context, registers, stack, disasm)을 관찰하고, 익숙해지기 위한 미션을 수행합니다.</p>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="실전-크랙미-바이너리-x-ray-촬영-40분">실전: 크랙미 바이너리 X-ray 촬영 (40분)</h4><a class="sl-anchor-link" href="#실전-크랙미-바이너리-x-ray-촬영-40분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “실전: 크랙미 바이너리 X-ray 촬영 (40분)”</span></a></div>
+<p>비밀번호를 요구하는 바이너리를 분석합니다. strcmp에 브레이크포인트를 걸고 메모리 덤프로 정답을 추출합니다.</p>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="정리-치트시트와-성찰-10분">정리: 치트시트와 성찰 (10분)</h4><a class="sl-anchor-link" href="#정리-치트시트와-성찰-10분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “정리: 치트시트와 성찰 (10분)”</span></a></div>
+<p>오늘 배운 명령어를 한 장으로 정리하고, 형성 평가로 자신의 이해도를 점검합니다.</p>
+</div>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-핵심-개념">📚 핵심 개념</h2><a class="sl-anchor-link" href="#-핵심-개념"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📚 핵심 개념”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="-개념-1-printf-디버깅의-한계와-디버거의-탄생">🔬 개념 1: printf 디버깅의 한계와 디버거의 탄생</h3><a class="sl-anchor-link" href="#-개념-1-printf-디버깅의-한계와-디버거의-탄생"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔬 개념 1: printf 디버깅의 한계와 디버거의 탄생”</span></a></div>
+<p>여러분이 지금까지 코드를 디버깅할 때 어떻게 했나요? 아마 이랬을 겁니다.</p>
+<div class="expressive-code"><link rel="stylesheet" href="/pwnable/_astro/ec.v4551.css"><script type="module" src="/pwnable/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="c"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">printf</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">여기 도달함!</span><span style="--0:#F78C6C;--1:#AA0982">\n</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">);</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">printf</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">x = </span><span style="--0:#82AAFF;--1:#3B61B0">%d</span><span style="--0:#F78C6C;--1:#AA0982">\n</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, x);</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="printf(&#x22;여기 도달함!\n&#x22;);printf(&#x22;x = %d\n&#x22;, x);"><div></div></button></div></figure></div>
+<p>이걸 <strong>“printf 디버깅”</strong> 이라고 부릅니다. 간단하고 강력하지만 세 가지 한계가 있습니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>한계</th><th>설명</th></tr></thead><tbody><tr><td>재컴파일 필요</td><td>printf를 추가/삭제할 때마다 컴파일을 다시 해야 합니다</td></tr><tr><td>소스 코드 필요</td><td>남이 만든 실행 파일(.exe, ELF)에는 printf를 못 넣습니다</td></tr><tr><td>관측 범위 제한</td><td>내가 출력한 변수만 볼 수 있습니다. 레지스터, 스택, 힙은 못 봅니다</td></tr></tbody></table>
+<p>포너블 상황을 떠올려 보세요. CTF 문제로 주어진 바이너리에는 소스 코드가 없습니다. printf를 끼워 넣을 수가 없어요. 그런데 우리는 이 프로그램이 <strong>언제, 어떤 메모리에, 무엇을 쓰는지</strong> 알아야 합니다.</p>
+<p><strong>디버거(debugger)</strong> 는 실행 중인 프로세스 옆에 붙어서(attach) 프로그램을 한 줄씩 멈추고, 메모리와 레지스터를 읽고, 필요하면 값을 바꿔치기까지 하는 도구입니다. 리눅스 진영의 표준은 <strong>GDB(GNU Debugger)</strong> 입니다.</p>
+<pre class="mermaid">flowchart LR
+  A[실행 파일] --> B[GDB 로드]
+  B --> C[브레이크포인트 설정]
+  C --> D[실행 → 멈춤]
+  D --> E[레지스터&#x3C;br/>스택&#x3C;br/>메모리 관찰]
+  E --> F[한 줄 실행]
+  F --> D
+</pre>
+<div class="sl-heading-wrapper level-h3"><h3 id="-개념-2-gdb-vs-pwndbg--왜-굳이-확장을">🎨 개념 2: GDB vs pwndbg — 왜 굳이 확장을?</h3><a class="sl-anchor-link" href="#-개념-2-gdb-vs-pwndbg--왜-굳이-확장을"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🎨 개념 2: GDB vs pwndbg — 왜 굳이 확장을?”</span></a></div>
+<p>GDB는 기본 UI가 꽤 불친절합니다. 멈추면 딸랑 소스 한 줄만 보여줍니다. 지금 어떤 레지스터가 뭐였는지, 스택이 어떻게 생겼는지 보려면 매번 수동으로 명령어를 쳐야 해요.</p>
+<p><strong>pwndbg</strong> 는 GDB 위에 얹는 파이썬 확장입니다. 프로그램이 멈출 때마다 자동으로:</p>
+<ul>
+<li>레지스터 값 (RAX, RBX, RIP 등)</li>
+<li>디스어셈블리 (현재 명령어 주변)</li>
+<li>스택 (SP 주변 메모리)</li>
+<li>백트레이스 (함수 호출 경로)</li>
+</ul>
+<p>이 <strong>네 가지를 한 화면에</strong> 뿌려줍니다. 포너블 하는 사람 치고 pwndbg 안 쓰는 사람이 드물어요.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>항목</th><th>순정 GDB</th><th>pwndbg</th></tr></thead><tbody><tr><td>설치 난이도</td><td>배포판 기본</td><td>스크립트 한 줄</td></tr><tr><td>멈춤 시 화면</td><td>소스 한 줄</td><td>context(레지스터+스택+디스어셈)</td></tr><tr><td>메모리 탐색</td><td><code dir="auto">x/20gx</code> 수동</td><td><code dir="auto">telescope</code>, <code dir="auto">vmmap</code> 등</td></tr><tr><td>익스플로잇 지원</td><td>없음</td><td><code dir="auto">checksec</code>, <code dir="auto">cyclic</code>, <code dir="auto">got</code> 등</td></tr><tr><td>학습 곡선</td><td>가파름</td><td>완만함</td></tr></tbody></table>
+<div class="sl-heading-wrapper level-h3"><h3 id="-개념-3-브레이크포인트와-단일-단계-실행">🧭 개념 3: 브레이크포인트와 단일 단계 실행</h3><a class="sl-anchor-link" href="#-개념-3-브레이크포인트와-단일-단계-실행"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🧭 개념 3: 브레이크포인트와 단일 단계 실행”</span></a></div>
+<p><strong>브레이크포인트(breakpoint)</strong> 는 “여기서 멈춰!” 라고 찍는 깃발입니다. GDB는 내부적으로 그 주소의 명령어 1바이트를 <code dir="auto">0xCC</code>(x86의 <code dir="auto">int 3</code> 명령)로 바꿔치기합니다. CPU가 <code dir="auto">int 3</code>을 만나면 예외를 발생시키고, 커널이 그 예외를 디버거에게 전달합니다.</p>
+<p>멈춘 뒤에는 두 가지 방식으로 한 걸음씩 나아갑니다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>명령</th><th>풀네임</th><th>동작</th></tr></thead><tbody><tr><td><code dir="auto">si</code></td><td>step instruction</td><td>어셈블리 1개 실행. <code dir="auto">call</code>을 만나면 <strong>함수 안으로 들어감</strong></td></tr><tr><td><code dir="auto">ni</code></td><td>next instruction</td><td>어셈블리 1개 실행. <code dir="auto">call</code>을 만나면 <strong>통째로 건너뜀</strong></td></tr><tr><td><code dir="auto">s</code></td><td>step</td><td>C 소스 한 줄 실행 (함수 안으로 들어감)</td></tr><tr><td><code dir="auto">n</code></td><td>next</td><td>C 소스 한 줄 실행 (함수 통째 스킵)</td></tr></tbody></table>
+<p>어셈블리를 보고 싶을 땐 <code dir="auto">si</code>/<code dir="auto">ni</code>, 소스 코드 레벨로 보고 싶을 땐 <code dir="auto">s</code>/<code dir="auto">n</code>을 씁니다. 포너블 분석에서는 대부분 <code dir="auto">si</code>/<code dir="auto">ni</code>를 씁니다.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="-개념-4-메모리-관찰의-x-ray-x-명령">🔍 개념 4: 메모리 관찰의 X-ray, <code dir="auto">x</code> 명령</h3><a class="sl-anchor-link" href="#-개념-4-메모리-관찰의-x-ray-x-명령"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔍 개념 4: 메모리 관찰의 X-ray, x 명령”</span></a></div>
+<p><code dir="auto">x</code> 는 examine(검사) 의 약자입니다. 특정 주소의 메모리를 원하는 형식으로 뽑아봅니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">x/[개수][형식][크기] 주소</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="x/[개수][형식][크기] 주소"><div></div></button></div></figure></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>형식</th><th>의미</th></tr></thead><tbody><tr><td><code dir="auto">x</code></td><td>16진수</td></tr><tr><td><code dir="auto">d</code></td><td>10진수</td></tr><tr><td><code dir="auto">s</code></td><td>문자열</td></tr><tr><td><code dir="auto">i</code></td><td>어셈블리 명령</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>크기</th><th>바이트 수</th></tr></thead><tbody><tr><td><code dir="auto">b</code></td><td>1바이트</td></tr><tr><td><code dir="auto">h</code></td><td>2바이트</td></tr><tr><td><code dir="auto">w</code></td><td>4바이트</td></tr><tr><td><code dir="auto">g</code></td><td>8바이트 (64비트에서 기본)</td></tr></tbody></table>
+<p>가장 자주 쓰는 조합: <strong><code dir="auto">x/20gx $rsp</code></strong> → RSP가 가리키는 곳부터 8바이트씩 20개를 16진수로 보기. 스택 덤프의 왕도입니다.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-실습-활동">🔧 실습 활동</h2><a class="sl-anchor-link" href="#-실습-활동"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔧 실습 활동”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="step-0-환경-준비-5분">Step 0: 환경 준비 (5분)</h3><a class="sl-anchor-link" href="#step-0-환경-준비-5분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 0: 환경 준비 (5분)”</span></a></div>
+<div class="steps" markdown="">
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="0-1-gdb와-pwndbg-확인">0-1. GDB와 pwndbg 확인</h4><a class="sl-anchor-link" href="#0-1-gdb와-pwndbg-확인"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “0-1. GDB와 pwndbg 확인”</span></a></div>
+<p>WSL 터미널에서 다음을 실행합니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gdb</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--version</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gdb --version"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">GNU gdb (Ubuntu 12.1-0ubuntu1~22.04) 12.1</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">...</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="GNU gdb (Ubuntu 12.1-0ubuntu1~22.04) 12.1..."><div></div></button></div></figure></div>
+<p>pwndbg가 설치되어 있는지 확인합니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">ls</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">~/pwndbg</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">2></span><span style="--0:#ECC48D;--1:#3B61B0">/dev/null</span><span style="--0:#D6DEEB;--1:#403F53"> &#x26;&#x26; </span><span style="--0:#C5E478;--1:#3B61B0">echo</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">설치됨</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">||</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">echo</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">미설치</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="ls ~/pwndbg 2>/dev/null &#x26;&#x26; echo &#x22;설치됨&#x22; || echo &#x22;미설치&#x22;"><div></div></button></div></figure></div>
+<p>설치되어 있지 않다면:</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">cd</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">~</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">git</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">clone</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">https://github.com/pwndbg/pwndbg</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">cd</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">pwndbg</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">./setup.sh</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="cd ~git clone https://github.com/pwndbg/pwndbgcd pwndbg./setup.sh"><div></div></button></div></figure></div>
+</div>
+<div class="step" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="0-2-실습-디렉토리-만들기">0-2. 실습 디렉토리 만들기</h4><a class="sl-anchor-link" href="#0-2-실습-디렉토리-만들기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “0-2. 실습 디렉토리 만들기”</span></a></div>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">mkdir</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-p</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">~/week6</span><span style="--0:#D6DEEB;--1:#403F53"> &#x26;&#x26; </span><span style="--0:#C5E478;--1:#3B61B0">cd</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">~/week6</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="mkdir -p ~/week6 &#x26;&#x26; cd ~/week6"><div></div></button></div></figure></div>
+</div>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h3"><h3 id="step-1-gdb-첫-만남--hello-디버깅-15분">Step 1: GDB 첫 만남 — hello 디버깅 (15분)</h3><a class="sl-anchor-link" href="#step-1-gdb-첫-만남--hello-디버깅-15분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 1: GDB 첫 만남 — hello 디버깅 (15분)”</span></a></div>
+<p>가장 단순한 C 프로그램을 GDB로 한 줄씩 실행해 봅시다.</p>
+<p><strong>v1. 최소 코드 (<code dir="auto">hello.c</code>)</strong></p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="c"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">#include</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">&#x3C;</span><span style="--0:#ECC48D;--1:#984E4D">stdio.h</span><span style="--0:#D9F5DD;--1:#111111">></span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">main</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C792EA;--1:#8844AE">void</span><span style="--0:#D6DEEB;--1:#403F53">) {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> x </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">10</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> y </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">20</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> z </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> x </span><span style="--0:#7FDBCA;--1:#096E72">+</span><span style="--0:#D6DEEB;--1:#403F53"> y;</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#82AAFF;--1:#3B61B0">printf(</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">z = </span><span style="--0:#82AAFF;--1:#3B61B0">%d</span><span style="--0:#F78C6C;--1:#AA0982">\n</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#82AAFF;--1:#3B61B0">, z)</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">return</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="#include <stdio.h>int main(void) {    int x = 10;    int y = 20;    int z = x + y;    printf(&#x22;z = %d\n&#x22;, z);    return 0;}"><div></div></button></div></figure></div>
+<p>컴파일합니다. <code dir="auto">-g</code> 옵션이 <strong>디버그 심볼</strong>을 포함시키는 핵심 옵션입니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gcc</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-g</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-O0</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">hello.c</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-o</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">hello</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gcc -g -O0 hello.c -o hello"><div></div></button></div></figure></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>옵션</th><th>왜 필요한가</th></tr></thead><tbody><tr><td><code dir="auto">-g</code></td><td>소스 줄 번호, 변수명을 ELF에 박아넣음. 없으면 GDB에서 변수명을 못 봄</td></tr><tr><td><code dir="auto">-O0</code></td><td>최적화 끄기. 최적화가 되면 변수가 사라지거나 순서가 바뀜</td></tr></tbody></table>
+<p>GDB로 실행합니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gdb</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">./hello</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gdb ./hello"><div></div></button></div></figure></div>
+<p>GDB 프롬프트(<code dir="auto">(gdb)</code>)가 뜨면 이걸 차례로 쳐봅니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) break main</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Breakpoint 1 at 0x1149: file hello.c, line 4.</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) run</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Starting program: /home/user/week6/hello</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Breakpoint 1, main () at hello.c:4</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">4           int x = 10;</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) break mainBreakpoint 1 at 0x1149: file hello.c, line 4.(gdb) runStarting program: /home/user/week6/helloBreakpoint 1, main () at hello.c:44           int x = 10;"><div></div></button></div></figure></div>
+<p><code dir="auto">main</code>에 브레이크포인트가 걸리고, 프로그램이 <code dir="auto">int x = 10;</code> 직전에서 멈췄습니다.</p>
+<p>이제 한 줄씩 진행합니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) next</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">5           int y = 20;</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) next</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">6           int z = x + y;</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) print x</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">$1 = 10</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) print y</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">$2 = 20</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) next</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">7           printf("z = %d\n", z);</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) print z</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">$3 = 30</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) next5           int y = 20;(gdb) next6           int z = x + y;(gdb) print x$1 = 10(gdb) print y$2 = 20(gdb) next7           printf(&#x22;z = %d\n&#x22;, z);(gdb) print z$3 = 30"><div></div></button></div></figure></div>
+<p>🎉 방금 여러분은 <strong>프로그램 내부 변수 값을 실시간으로 읽었습니다.</strong> printf 한 줄도 안 썼어요.</p>
+<p>계속 진행해서 종료합니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) continue</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Continuing.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">z = 30</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">[Inferior 1 (process 1234) exited normally]</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) quit</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) continueContinuing.z = 30[Inferior 1 (process 1234) exited normally](gdb) quit"><div></div></button></div></figure></div>
+<hr>
+<div class="sl-heading-wrapper level-h3"><h3 id="step-2-어셈블리-레벨로-내려가기-10분">Step 2: 어셈블리 레벨로 내려가기 (10분)</h3><a class="sl-anchor-link" href="#step-2-어셈블리-레벨로-내려가기-10분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 2: 어셈블리 레벨로 내려가기 (10분)”</span></a></div>
+<p>이번엔 소스가 아니라 <strong>어셈블리</strong> 를 봅니다. 포너블은 90%가 어셈블리 레벨 디버깅이에요.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gdb</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">./hello</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gdb ./hello"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) disassemble main</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Dump of assembler code for function main:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x0000000000001149 &#x3C;+0>:     endbr64</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x000000000000114d &#x3C;+4>:     push   %rbp</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x000000000000114e &#x3C;+5>:     mov    %rsp,%rbp</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x0000000000001151 &#x3C;+8>:     sub    $0x10,%rsp</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x0000000000001155 &#x3C;+12>:    movl   $0xa,-0xc(%rbp)    ; x = 10</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x000000000000115c &#x3C;+19>:    movl   $0x14,-0x8(%rbp)   ; y = 20</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x0000000000001163 &#x3C;+26>:    mov    -0xc(%rbp),%edx</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x0000000000001166 &#x3C;+29>:    mov    -0x8(%rbp),%eax</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x0000000000001169 &#x3C;+32>:    add    %edx,%eax</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">0x000000000000116b &#x3C;+34>:    mov    %eax,-0x4(%rbp)    ; z = x + y</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">...</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">End of assembler dump.</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) disassemble mainDump of assembler code for function main:   0x0000000000001149 <+0>:     endbr64   0x000000000000114d <+4>:     push   %rbp   0x000000000000114e <+5>:     mov    %rsp,%rbp   0x0000000000001151 <+8>:     sub    $0x10,%rsp   0x0000000000001155 <+12>:    movl   $0xa,-0xc(%rbp)    ; x = 10   0x000000000000115c <+19>:    movl   $0x14,-0x8(%rbp)   ; y = 20   0x0000000000001163 <+26>:    mov    -0xc(%rbp),%edx   0x0000000000001166 <+29>:    mov    -0x8(%rbp),%eax   0x0000000000001169 <+32>:    add    %edx,%eax   0x000000000000116b <+34>:    mov    %eax,-0x4(%rbp)    ; z = x + y   ...End of assembler dump."><div></div></button></div></figure></div>
+<p>위 코드에서 <code dir="auto">0x1155: movl $0xa, -0xc(%rbp)</code> 가 C의 <code dir="auto">int x = 10;</code> 이 기계어로 변환된 모습입니다. <code dir="auto">0xa = 10</code>, <code dir="auto">-0xc(%rbp)</code> 는 <strong>스택 변수 x의 주소</strong> 입니다. 지난 주 배운 어셈블리 지식이 여기서 바로 쓰입니다.</p>
+<p>이제 <code dir="auto">si</code>(step instruction)로 어셈블리 1개씩 진행해 봅니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) break main</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) run</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) si</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) si</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) si</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) si   # movl $0xa, -0xc(%rbp) 실행 직후</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) info registers rbp</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">rbp            0x7fffffffe3a0</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) x/wd $rbp - 0xc</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x7fffffffe394: 10</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) break main(gdb) run(gdb) si(gdb) si(gdb) si(gdb) si   # movl $0xa, -0xc(%rbp) 실행 직후(gdb) info registers rbprbp            0x7fffffffe3a0(gdb) x/wd $rbp - 0xc0x7fffffffe394: 10"><div></div></button></div></figure></div>
+<p>위의 마지막 줄 <code dir="auto">x/wd $rbp - 0xc</code> 가 바로 <strong>개념 4의 메모리 관찰</strong> 입니다. <code dir="auto">w</code> = 4바이트, <code dir="auto">d</code> = 10진수 → RBP-0xC 주소에 저장된 4바이트 정수를 읽었더니 <strong>10</strong> 이 나왔습니다. C 코드의 <code dir="auto">x</code> 변수가 정말로 그 메모리에 10으로 들어있었던 거죠.</p>
+<hr>
+<div class="sl-heading-wrapper level-h3"><h3 id="step-3-pwndbg로-같은-작업-10분">Step 3: pwndbg로 같은 작업 (10분)</h3><a class="sl-anchor-link" href="#step-3-pwndbg로-같은-작업-10분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 3: pwndbg로 같은 작업 (10분)”</span></a></div>
+<p>GDB를 종료하고, 이번엔 pwndbg 모드로 다시 엽니다. pwndbg는 GDB 시작 시 <code dir="auto">~/.gdbinit</code>이 로드되면서 자동으로 활성화됩니다. 설치했다면 바로 됩니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gdb</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">./hello</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gdb ./hello"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg: loaded 150 pwndbg commands and 47 shell commands.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg></span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pwndbg: loaded 150 pwndbg commands and 47 shell commands.pwndbg>"><div></div></button></div></figure></div>
+<p>프롬프트가 <code dir="auto">(gdb)</code>가 아니라 <code dir="auto">pwndbg></code> 로 바뀌었다면 성공입니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> break main</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> run</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pwndbg> break mainpwndbg> run"><div></div></button></div></figure></div>
+<p>멈추는 순간 화면이 완전히 달라집니다.</p>
+<pre class="ef-ascii-box"><code>─────────────────────[ REGISTERS / show-flags off / show-compact-regs off ]──
+ RAX  0x555555555149 (main) ◂— endbr64
+ RBX  0x7fffffffe4b8
+ RCX  0x555555557dd8
+ RDX  0x7fffffffe4c8
+ RDI  0x1
+ RSI  0x7fffffffe4b8
+ R8   0x0
+ R9   0x7ffff7fe0d60
+ RBP  0x7fffffffe3a0
+ RSP  0x7fffffffe3a0
+ RIP  0x555555555149 (main) ◂— endbr64
+──────────────────────────[ DISASM / x86-64 ]──────────────────────────────
+ ► 0x555555555149 &#x3C;main>       endbr64
+   0x55555555514d &#x3C;main+4>     push   rbp
+   0x55555555514e &#x3C;main+5>     mov    rbp, rsp
+   0x555555555151 &#x3C;main+8>     sub    rsp, 0x10
+   0x555555555155 &#x3C;main+12>    mov    dword ptr [rbp - 0xc], 0xa
+   ...
+──────────────────────────[ STACK ]────────────────────────────────────────
+00:0000│ rsp 0x7fffffffe3a0 —▸ 0x7ffff7c29d90 ◂— ...
+01:0008│     0x7fffffffe3a8 —▸ 0x7fffffffe4b8 —▸ ...
+...
+──────────────────────────[ BACKTRACE ]────────────────────────────────────
+ ► f 0 0x555555555149 main
+   f 1 0x7ffff7c29d90 __libc_start_call_main+128</code></pre>
+<p>레지스터, 디스어셈블리, 스택, 백트레이스가 <strong>자동으로</strong> 뿌려집니다. 매번 <code dir="auto">info registers</code>, <code dir="auto">disassemble</code>, <code dir="auto">x/20gx $rsp</code> 를 칠 필요가 없어요.</p>
+<p>pwndbg의 유용한 명령 몇 개:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> vmmap</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53"># 현재 프로세스의 메모리 맵 (stack, heap, libc 위치)</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> telescope $rsp 10</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53"># 스택을 10줄, 각 항목이 가리키는 값까지 추적해서 보여줌</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> checksec</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53"># 바이너리의 보안 옵션 (PIE, NX, Canary, RELRO) 확인</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pwndbg> vmmap# 현재 프로세스의 메모리 맵 (stack, heap, libc 위치)pwndbg> telescope $rsp 10# 스택을 10줄, 각 항목이 가리키는 값까지 추적해서 보여줌pwndbg> checksec# 바이너리의 보안 옵션 (PIE, NX, Canary, RELRO) 확인"><div></div></button></div></figure></div>
+<p><code dir="auto">checksec</code> 결과 예시:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">File:     /home/user/week6/hello</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Arch:     amd64</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">RELRO:    Full RELRO</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Stack:    No canary found</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">NX:       NX enabled</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">PIE:      PIE enabled</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="File:     /home/user/week6/helloArch:     amd64RELRO:    Full RELROStack:    No canary foundNX:       NX enabledPIE:      PIE enabled"><div></div></button></div></figure></div>
+<p>이 네 가지 보안 옵션은 앞으로의 챕터에서 하나씩 파헤칠 예정입니다. 지금은 “아, 이런 게 있구나” 정도면 됩니다.</p>
+<hr>
+<div class="sl-heading-wrapper level-h3"><h3 id="step-4-크랙미--비밀번호를-x-ray로-훔치기-40분">Step 4: 크랙미 — 비밀번호를 X-ray로 훔치기 (40분)</h3><a class="sl-anchor-link" href="#step-4-크랙미--비밀번호를-x-ray로-훔치기-40분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “Step 4: 크랙미 — 비밀번호를 X-ray로 훔치기 (40분)”</span></a></div>
+<p>드디어 오늘의 하이라이트입니다. 비밀번호를 요구하는 프로그램을 분석해서, <strong>바이너리만 보고</strong> 비밀번호를 알아냅니다.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="4-1-크랙미-소스-작성-crackmecc">4-1. 크랙미 소스 작성 (<code dir="auto">crackme.c</code>)```c</h4><a class="sl-anchor-link" href="#4-1-크랙미-소스-작성-crackmecc"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “4-1. 크랙미 소스 작성 (crackme.c)```c”</span></a></div>
+<p>#include &#x3C;stdio.h>
+#include &#x3C;string.h></p>
+<p>int main(void) {
+char input[32];
+const char *secret = “pwnd4ybg!”;</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">printf("Password: ");</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">if (scanf("%31s", input) != 1) return 1;</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">if (strcmp(input, secret) == 0) {</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">    </span></span><span style="--0:#d6deeb;--1:#403f53">printf("Access granted.\n");</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">} else {</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">    </span></span><span style="--0:#d6deeb;--1:#403f53">printf("Access denied.\n");</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">}</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">return 0;</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="printf(&#x22;Password: &#x22;);if (scanf(&#x22;%31s&#x22;, input) != 1) return 1;if (strcmp(input, secret) == 0) {    printf(&#x22;Access granted.\n&#x22;);} else {    printf(&#x22;Access denied.\n&#x22;);}return 0;"><div></div></button></div></figure></div>
+<p>}</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">컴파일하되, 이번엔 &#x3C;strong>`-g`를 일부러 뺍니다.&#x3C;/strong> 실전 CTF에서 주는 바이너리에는 디버그 심볼이 없기 때문이에요. 우리는 소스 없이 분석하는 상황을 연습합니다.</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">```bash</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">gcc -O0 -no-pie crackme.c -o crackme</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="컴파일하되, 이번엔 <strong>&#x60;-g&#x60;를 일부러 뺍니다.</strong> 실전 CTF에서 주는 바이너리에는 디버그 심볼이 없기 때문이에요. 우리는 소스 없이 분석하는 상황을 연습합니다.&#x60;&#x60;&#x60;bashgcc -O0 -no-pie crackme.c -o crackme"><div></div></button></div></figure></div>
+<p><code dir="auto">-no-pie</code> 는 바이너리 주소가 고정되도록 해서 실습 재현이 쉽도록 한 것입니다. 실제 CTF에선 PIE가 켜진 경우가 더 많아요.</p>
+<p>먼저 그냥 한 번 돌려봅니다.</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">./crackme</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="./crackme"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Password: 1234</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Access denied.</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Password: 1234Access denied."><div></div></button></div></figure></div>
+<p>비밀번호를 모르면 당연히 실패입니다. 이제 <strong>디버거로 훔쳐봅시다.</strong></p>
+<div class="sl-heading-wrapper level-h4"><h4 id="4-2-함수-목록-훑어보기">4-2. 함수 목록 훑어보기</h4><a class="sl-anchor-link" href="#4-2-함수-목록-훑어보기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “4-2. 함수 목록 훑어보기”</span></a></div>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">gdb</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">./crackme</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gdb ./crackme"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> info functions</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">All defined functions:</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Non-debugging symbols:</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x0000000000401030  _init</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x0000000000401060  puts@plt</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x0000000000401070  __isoc99_scanf@plt</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x0000000000401080  strcmp@plt</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x0000000000401090  printf@plt</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">...</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x0000000000401146  main</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pwndbg> info functionsAll defined functions:Non-debugging symbols:0x0000000000401030  _init0x0000000000401060  puts@plt0x0000000000401070  __isoc99_scanf@plt0x0000000000401080  strcmp@plt0x0000000000401090  printf@plt...0x0000000000401146  main"><div></div></button></div></figure></div>
+<p>🎯 <strong><code dir="auto">strcmp@plt</code></strong> 가 보이나요? 소스 코드가 없어도 바이너리 심볼만 보면 “아, 이 프로그램 어디선가 strcmp를 쓰네” 라는 걸 알 수 있습니다. 비밀번호 비교에 strcmp를 쓴다면 — 거기에 브레이크포인트를 걸면 <strong>입력 문자열과 정답 문자열이 동시에 인자로 넘어오는 순간</strong> 을 잡을 수 있어요.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="4-3-strcmp-호출-규약-복습">4-3. strcmp 호출 규약 복습</h4><a class="sl-anchor-link" href="#4-3-strcmp-호출-규약-복습"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “4-3. strcmp 호출 규약 복습”</span></a></div>
+<p>지난 주 배운 <strong>System V AMD64 호출 규약</strong>을 떠올려 봅시다.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>인자 순서</th><th>레지스터</th></tr></thead><tbody><tr><td>1번째</td><td>RDI</td></tr><tr><td>2번째</td><td>RSI</td></tr><tr><td>3번째</td><td>RDX</td></tr><tr><td>4번째</td><td>RCX</td></tr></tbody></table>
+<p><code dir="auto">strcmp(input, secret)</code> 이 호출되는 순간:</p>
+<ul>
+<li><code dir="auto">RDI</code> = input 문자열 포인터 (내가 친 값)</li>
+<li><code dir="auto">RSI</code> = secret 문자열 포인터 (<strong>정답</strong>)</li>
+</ul>
+<p><strong>RSI가 가리키는 메모리만 읽으면 비밀번호 완성.</strong></p>
+<div class="sl-heading-wrapper level-h4"><h4 id="4-4-브레이크포인트-걸고-실행">4-4. 브레이크포인트 걸고 실행</h4><a class="sl-anchor-link" href="#4-4-브레이크포인트-걸고-실행"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “4-4. 브레이크포인트 걸고 실행”</span></a></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> break strcmp</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Breakpoint 1 at 0x401080</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> run</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Password: AAAABBBB</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pwndbg> break strcmpBreakpoint 1 at 0x401080pwndbg> runPassword: AAAABBBB"><div></div></button></div></figure></div>
+<p>엔터를 누른 순간 바로 멈춥니다.</p>
+<pre class="ef-ascii-box"><code>Breakpoint 1, __strcmp_avx2 () at ...
+
+─[ REGISTERS ]─
+ RDI  0x7fffffffe380 ◂— 'AAAABBBB'
+ RSI  0x402008 ◂— 'pwnd4ybg!'
+ ...</code></pre>
+<p>🎉 <strong>보셨나요?</strong> pwndbg가 RDI와 RSI 옆에 각 포인터가 가리키는 문자열까지 친절하게 찍어줬습니다. <code dir="auto">RSI ◂— 'pwnd4ybg!'</code> — 이게 바로 정답입니다.</p>
+<p>만약 pwndbg가 없었다면 이렇게 수동으로 읽어야 합니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) x/s $rdi</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x7fffffffe380: "AAAABBBB"</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) x/s $rsi</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x402008: "pwnd4ybg!"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) x/s $rdi0x7fffffffe380: &#x22;AAAABBBB&#x22;(gdb) x/s $rsi0x402008: &#x22;pwnd4ybg!&#x22;"><div></div></button></div></figure></div>
+<p>위 명령에서 <code dir="auto">x/s $rsi</code> 가 바로 <strong>개념 4의 문자열 형식 메모리 관찰</strong> 입니다. <code dir="auto">s</code> = 문자열 형식, <code dir="auto">$rsi</code> = RSI 레지스터 값 = secret의 주소.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="4-5-검증">4-5. 검증</h4><a class="sl-anchor-link" href="#4-5-검증"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “4-5. 검증”</span></a></div>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">./crackme</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="./crackme"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Password: pwnd4ybg!</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Access granted.</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Password: pwnd4ybg!Access granted."><div></div></button></div></figure></div>
+<p>✨ 성공! 여러분은 <strong>소스 코드 한 줄 안 보고, printf도 안 쓰고, 순수하게 디버거만으로</strong> 비밀번호를 뽑아냈습니다. 이게 포너블의 첫 관문입니다.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="4-6-한-걸음-더--메모리-덤프로-직접-보기">4-6. 한 걸음 더 — 메모리 덤프로 직접 보기</h4><a class="sl-anchor-link" href="#4-6-한-걸음-더--메모리-덤프로-직접-보기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “4-6. 한 걸음 더 — 메모리 덤프로 직접 보기”</span></a></div>
+<p><code dir="auto">secret</code> 문자열이 실제 메모리에 어떻게 생겼는지 바이트 단위로 봅시다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">pwndbg> x/16bx 0x402008</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x402008: 0x70 0x77 0x6e 0x64 0x34 0x79 0x62 0x67</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">0x402010: 0x21 0x00 0x00 0x00 0x00 0x00 0x00 0x00</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="pwndbg> x/16bx 0x4020080x402008: 0x70 0x77 0x6e 0x64 0x34 0x79 0x62 0x670x402010: 0x21 0x00 0x00 0x00 0x00 0x00 0x00 0x00"><div></div></button></div></figure></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>바이트</th><th>ASCII</th></tr></thead><tbody><tr><td>0x70</td><td>p</td></tr><tr><td>0x77</td><td>w</td></tr><tr><td>0x6e</td><td>n</td></tr><tr><td>0x64</td><td>d</td></tr><tr><td>0x34</td><td>4</td></tr><tr><td>0x79</td><td>y</td></tr><tr><td>0x62</td><td>b</td></tr><tr><td>0x67</td><td>g</td></tr><tr><td>0x21</td><td>!</td></tr><tr><td>0x00</td><td>\0 (문자열 종료)</td></tr></tbody></table>
+<p>9바이트 문자열 + NULL 종료자. 우리가 배운 ASCII 테이블 그대로입니다.</p>
+<hr>
+<div class="sl-heading-wrapper level-h3"><h3 id="-에러-경험-자주-걸리는-함정들">🧪 에러 경험: 자주 걸리는 함정들</h3><a class="sl-anchor-link" href="#-에러-경험-자주-걸리는-함정들"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🧪 에러 경험: 자주 걸리는 함정들”</span></a></div>
+<div class="sl-heading-wrapper level-h4"><h4 id="함정-1-break-strcmp-가-안-먹힌다">함정 1: <code dir="auto">break strcmp</code> 가 안 먹힌다?</h4><a class="sl-anchor-link" href="#함정-1-break-strcmp-가-안-먹힌다"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “함정 1: break strcmp 가 안 먹힌다?”</span></a></div>
+<p>어떤 리눅스 배포판에서는 프로그램이 로드되기 전에는 동적 라이브러리 심볼(strcmp)이 해석되지 않습니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) break strcmp</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Function "strcmp" not defined.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Make breakpoint pending on future shared library load? (y or [n])</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) break strcmpFunction &#x22;strcmp&#x22; not defined.Make breakpoint pending on future shared library load? (y or [n])"><div></div></button></div></figure></div>
+<p>이런 창이 뜨면 <code dir="auto">y</code> 를 누르면 됩니다. 아니면 <strong>PLT 엔트리에 직접 걸면</strong> 됩니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) break *0x401080      # strcmp@plt 주소</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) break *0x401080      # strcmp@plt 주소"><div></div></button></div></figure></div>
+<div class="sl-heading-wrapper level-h4"><h4 id="함정-2--o0를-안-주면">함정 2: <code dir="auto">-O0</code>를 안 주면?</h4><a class="sl-anchor-link" href="#함정-2--o0를-안-주면"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “함정 2: -O0를 안 주면?”</span></a></div>
+<p>최적화가 켜진 바이너리를 GDB로 열면 이런 일이 벌어집니다.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) print x</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">$1 = &#x3C;optimized out></span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) print x$1 = <optimized out>"><div></div></button></div></figure></div>
+<p>변수가 레지스터에 일시적으로만 존재했다가 사라진 겁니다. <strong>디버깅 연습용 컴파일은 반드시 <code dir="auto">-O0 -g</code></strong> 기억하세요.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="함정-3-run이-인자를-안-받는다">함정 3: <code dir="auto">run</code>이 인자를 안 받는다?</h4><a class="sl-anchor-link" href="#함정-3-run이-인자를-안-받는다"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “함정 3: run이 인자를 안 받는다?”</span></a></div>
+<p>프로그램이 커맨드라인 인자를 받는 경우:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) run arg1 arg2</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53"># 또는</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) set args arg1 arg2</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) run</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) run arg1 arg2# 또는(gdb) set args arg1 arg2(gdb) run"><div></div></button></div></figure></div>
+<p>표준 입력을 파이프로 주려면:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">(gdb) run &#x3C; input.txt</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="(gdb) run < input.txt"><div></div></button></div></figure></div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-탐구-활동-짝-실습-10분">🤔 탐구 활동: 짝 실습 (10분)</h2><a class="sl-anchor-link" href="#-탐구-활동-짝-실습-10분"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🤔 탐구 활동: 짝 실습 (10분)”</span></a></div>
+<p><strong>활동 형태</strong>: 2인 1조</p>
+<p>한 사람이 “출제자”, 다른 사람이 “해커”가 됩니다.</p>
+<ol>
+<li><strong>출제자</strong>: <code dir="auto">crackme.c</code>의 <code dir="auto">secret</code> 문자열을 본인이 정한 값으로 바꾸고 컴파일합니다. 바이너리만 해커에게 전달합니다 (소스 제공 금지).</li>
+<li><strong>해커</strong>: GDB/pwndbg만 사용해서 비밀번호를 알아냅니다. 걸린 시간을 잽니다.</li>
+<li>역할을 바꿔 다시 수행합니다.</li>
+</ol>
+<aside aria-label="성공 팁" class="starlight-aside starlight-aside--tip"><p class="starlight-aside__title" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" class="starlight-aside__icon"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.43909 8.85483L1.44039 8.85354L4.96668 5.33815C5.30653 4.99386 5.7685 4.79662 6.2524 4.78972L6.26553 4.78963L12.9014 4.78962L13.8479 3.84308C16.9187 0.772319 20.0546 0.770617 21.4678 0.975145C21.8617 1.02914 22.2271 1.21053 22.5083 1.4917C22.7894 1.77284 22.9708 2.13821 23.0248 2.53199C23.2294 3.94517 23.2278 7.08119 20.1569 10.1521L19.2107 11.0983V17.7338L19.2106 17.7469C19.2037 18.2308 19.0067 18.6933 18.6624 19.0331L15.1456 22.5608C14.9095 22.7966 14.6137 22.964 14.29 23.0449C13.9663 23.1259 13.6267 23.1174 13.3074 23.0204C12.9881 22.9235 12.7011 22.7417 12.4771 22.4944C12.2533 22.2473 12.1006 21.9441 12.0355 21.6171L11.1783 17.3417L6.65869 12.822L4.34847 12.3589L2.38351 11.965C2.05664 11.8998 1.75272 11.747 1.50564 11.5232C1.25835 11.2992 1.07653 11.0122 0.979561 10.6929C0.882595 10.3736 0.874125 10.034 0.955057 9.7103C1.03599 9.38659 1.20328 9.09092 1.43909 8.85483ZM6.8186 10.8724L2.94619 10.096L6.32006 6.73268H10.9583L6.8186 10.8724ZM15.2219 5.21703C17.681 2.75787 20.0783 2.75376 21.1124 2.8876C21.2462 3.92172 21.2421 6.31895 18.783 8.77812L12.0728 15.4883L8.51172 11.9272L15.2219 5.21703ZM13.9042 21.0538L13.1279 17.1811L17.2676 13.0414V17.68L13.9042 21.0538Z"></path><path d="M9.31827 18.3446C9.45046 17.8529 9.17864 17.3369 8.68945 17.1724C8.56178 17.1294 8.43145 17.1145 8.30512 17.1243C8.10513 17.1398 7.91519 17.2172 7.76181 17.3434C7.62613 17.455 7.51905 17.6048 7.45893 17.7835C6.97634 19.2186 5.77062 19.9878 4.52406 20.4029C4.08525 20.549 3.6605 20.644 3.29471 20.7053C3.35607 20.3395 3.45098 19.9148 3.59711 19.476C4.01221 18.2294 4.78141 17.0237 6.21648 16.5411C6.39528 16.481 6.54504 16.3739 6.65665 16.2382C6.85126 16.0016 6.92988 15.678 6.84417 15.3647C6.83922 15.3466 6.83373 15.3286 6.82767 15.3106C6.74106 15.053 6.55701 14.8557 6.33037 14.7459C6.10949 14.6389 5.84816 14.615 5.59715 14.6994C5.47743 14.7397 5.36103 14.7831 5.24786 14.8294C3.22626 15.6569 2.2347 17.4173 1.75357 18.8621C1.49662 19.6337 1.36993 20.3554 1.30679 20.8818C1.27505 21.1464 1.25893 21.3654 1.25072 21.5213C1.24662 21.5993 1.24448 21.6618 1.24337 21.7066L1.243 21.7226L1.24235 21.7605L1.2422 21.7771L1.24217 21.7827L1.24217 21.7856C1.24217 22.3221 1.67703 22.7579 2.2137 22.7579L2.2155 22.7579L2.22337 22.7578L2.23956 22.7577C2.25293 22.7575 2.27096 22.7572 2.29338 22.7567C2.33821 22.7555 2.40073 22.7534 2.47876 22.7493C2.63466 22.7411 2.85361 22.725 3.11822 22.6932C3.64462 22.6301 4.36636 22.5034 5.13797 22.2464C6.58274 21.7653 8.3431 20.7738 9.17063 18.7522C9.21696 18.639 9.26037 18.5226 9.30064 18.4029C9.30716 18.3835 9.31304 18.364 9.31827 18.3446Z"></path></svg>성공 팁</p><div class="starlight-aside__content"><ul>
+<li><code dir="auto">info functions</code> 로 어떤 함수를 호출하는지 먼저 파악하세요</li>
+<li><code dir="auto">strcmp</code>, <code dir="auto">strncmp</code>, <code dir="auto">memcmp</code> 등에 브레이크포인트를 걸어보세요</li>
+<li>RDI와 RSI 중 어느 쪽이 “사용자 입력”이고 어느 쪽이 “정답”인지 구분하세요 (입력한 쓰레기 값이 있는 쪽이 여러분의 입력입니다)</li>
+</ul></div></aside>
+<p><strong>토론 질문 3가지</strong></p>
+<ol>
+<li>만약 출제자가 strcmp 대신 한 글자씩 비교하는 루프를 직접 짠다면, 같은 방법으로 풀 수 있을까요?</li>
+<li><code dir="auto">secret</code> 문자열을 컴파일 시에 XOR 암호화해두면 어떻게 될까요?</li>
+<li>실제 상용 프로그램은 왜 쉽게 크랙되지 않을까요? (힌트: anti-debugging, obfuscation)</li>
+</ol>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-gdb--pwndbg-치트시트">📋 GDB / pwndbg 치트시트</h2><a class="sl-anchor-link" href="#-gdb--pwndbg-치트시트"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📋 GDB / pwndbg 치트시트”</span></a></div>
+<p>앞으로 15주 내내 옆에 두고 쓸 표입니다. 인쇄해서 책상에 붙여두세요.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="실행-제어">실행 제어</h3><a class="sl-anchor-link" href="#실행-제어"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “실행 제어”</span></a></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>명령</th><th>축약</th><th>의미</th></tr></thead><tbody><tr><td><code dir="auto">run [인자]</code></td><td><code dir="auto">r</code></td><td>처음부터 실행</td></tr><tr><td><code dir="auto">continue</code></td><td><code dir="auto">c</code></td><td>현재 지점에서 계속 실행</td></tr><tr><td><code dir="auto">step</code></td><td><code dir="auto">s</code></td><td>소스 1줄 (함수 진입)</td></tr><tr><td><code dir="auto">next</code></td><td><code dir="auto">n</code></td><td>소스 1줄 (함수 스킵)</td></tr><tr><td><code dir="auto">stepi</code></td><td><code dir="auto">si</code></td><td>어셈 1개 (함수 진입)</td></tr><tr><td><code dir="auto">nexti</code></td><td><code dir="auto">ni</code></td><td>어셈 1개 (함수 스킵)</td></tr><tr><td><code dir="auto">finish</code></td><td><code dir="auto">fin</code></td><td>현재 함수가 리턴할 때까지</td></tr><tr><td><code dir="auto">quit</code></td><td><code dir="auto">q</code></td><td>GDB 종료</td></tr></tbody></table>
+<div class="sl-heading-wrapper level-h3"><h3 id="브레이크포인트">브레이크포인트</h3><a class="sl-anchor-link" href="#브레이크포인트"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “브레이크포인트”</span></a></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>명령</th><th>의미</th></tr></thead><tbody><tr><td><code dir="auto">break main</code></td><td>main 함수 시작에 설정</td></tr><tr><td><code dir="auto">break *0x401146</code></td><td>특정 주소에 설정</td></tr><tr><td><code dir="auto">break crackme.c:15</code></td><td>소스 파일 15번째 줄</td></tr><tr><td><code dir="auto">info breakpoints</code></td><td>목록 보기</td></tr><tr><td><code dir="auto">delete 2</code></td><td>2번 BP 삭제</td></tr><tr><td><code dir="auto">disable 2</code> / <code dir="auto">enable 2</code></td><td>일시 비활성/활성</td></tr></tbody></table>
+<div class="sl-heading-wrapper level-h3"><h3 id="관찰">관찰</h3><a class="sl-anchor-link" href="#관찰"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “관찰”</span></a></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>명령</th><th>의미</th></tr></thead><tbody><tr><td><code dir="auto">print x</code> / <code dir="auto">p x</code></td><td>변수·표현식 출력</td></tr><tr><td><code dir="auto">print/x $rax</code></td><td>RAX를 16진수로</td></tr><tr><td><code dir="auto">info registers</code> / <code dir="auto">i r</code></td><td>모든 레지스터</td></tr><tr><td><code dir="auto">x/20gx $rsp</code></td><td>스택 20칸 (8바이트, hex)</td></tr><tr><td><code dir="auto">x/s 0x402008</code></td><td>해당 주소를 문자열로</td></tr><tr><td><code dir="auto">x/10i $rip</code></td><td>현재 명령어부터 10개 디스어셈</td></tr><tr><td><code dir="auto">disassemble main</code> / <code dir="auto">disas main</code></td><td>main 함수 통째 디스어셈</td></tr><tr><td><code dir="auto">backtrace</code> / <code dir="auto">bt</code></td><td>함수 호출 스택</td></tr></tbody></table>
+<div class="sl-heading-wrapper level-h3"><h3 id="pwndbg-전용">pwndbg 전용</h3><a class="sl-anchor-link" href="#pwndbg-전용"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “pwndbg 전용”</span></a></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>명령</th><th>의미</th></tr></thead><tbody><tr><td><code dir="auto">context</code></td><td>현재 컨텍스트 다시 표시</td></tr><tr><td><code dir="auto">vmmap</code></td><td>메모리 맵</td></tr><tr><td><code dir="auto">telescope $rsp 20</code></td><td>스택을 포인터 추적해서 표시</td></tr><tr><td><code dir="auto">checksec</code></td><td>바이너리 보안 옵션</td></tr><tr><td><code dir="auto">cyclic 100</code></td><td>패턴 문자열 생성 (BOF 오프셋 찾기용)</td></tr><tr><td><code dir="auto">cyclic -l 0x6161616c</code></td><td>패턴에서 오프셋 역산</td></tr><tr><td><code dir="auto">got</code></td><td>GOT 테이블</td></tr><tr><td><code dir="auto">heap</code></td><td>힙 청크 구조</td></tr></tbody></table>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-실무에서는-이렇게-씁니다">🏢 실무에서는 이렇게 씁니다</h2><a class="sl-anchor-link" href="#-실무에서는-이렇게-씁니다"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🏢 실무에서는 이렇게 씁니다”</span></a></div>
+<p>오늘 배운 GDB/pwndbg는 단순히 CTF 전용이 아닙니다. 실제 산업 현장에서도 필수 도구입니다.</p>
+<ul>
+<li><strong>임베디드/시스템 개발</strong>: 라즈베리파이, 자동차 ECU처럼 printf를 찍기 어려운 환경에서 <code dir="auto">gdbserver</code> + 원격 GDB로 디버깅합니다. 자동차 회사 펌웨어 개발자는 매일 씁니다.</li>
+<li><strong>커널 개발</strong>: 리눅스 커널 개발자는 QEMU + GDB로 커널 패닉을 재현하고 추적합니다.</li>
+<li><strong>보안 취약점 분석</strong>: 구글 Project Zero, 삼성 SRC 같은 팀은 CVE를 분석할 때 pwndbg로 크래시 덤프를 재현하고 익스플로잇 가능성을 평가합니다.</li>
+<li><strong>리버스 엔지니어링</strong>: 악성코드 분석가는 샘플을 격리된 VM에서 GDB로 한 명령어씩 추적하며 C2 서버 주소, 암호화 키를 추출합니다.</li>
+</ul>
+<p>오늘 크랙미에서 한 작업 — “strcmp에 브레이크, RSI 읽기” — 이게 실제 악성코드 분석 초기 단계와 <strong>거의 동일한 기법</strong> 입니다.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-형성-평가">📝 형성 평가</h2><a class="sl-anchor-link" href="#-형성-평가"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📝 형성 평가”</span></a></div>
+<div class="assessment" markdown="">
+<div class="sl-heading-wrapper level-h3"><h3 id="-형성-평가-1">📝 형성 평가</h3><a class="sl-anchor-link" href="#-형성-평가-1"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📝 형성 평가”</span></a></div>
+<p><strong>객관식 1.</strong> 다음 중 <code dir="auto">si</code> 명령에 대한 설명으로 옳은 것은?</p>
+<p>① C 소스 한 줄을 실행하며 함수 안으로 진입한다
+② 어셈블리 1개를 실행하며 <code dir="auto">call</code> 명령을 만나면 함수 안으로 진입한다
+③ 어셈블리 1개를 실행하며 <code dir="auto">call</code> 명령을 만나도 함수 본문을 건너뛴다
+④ 현재 함수가 리턴할 때까지 자동으로 실행한다</p>
+<details><summary>정답 확인</summary>
+<p><strong>정답: ②</strong></p>
+<p><code dir="auto">si</code>(stepi)는 <strong>어셈블리 명령 1개</strong>를 실행합니다. <code dir="auto">call</code>을 만나면 그 함수 안으로 <strong>들어갑니다</strong>. ①은 <code dir="auto">step</code>(s), ③은 <code dir="auto">nexti</code>(ni), ④는 <code dir="auto">finish</code>에 해당합니다. 어셈 레벨에서 함수 내부를 추적하고 싶으면 <code dir="auto">si</code>, 함수를 통째로 뛰어넘고 싶으면 <code dir="auto">ni</code>입니다.</p>
+</details>
+<p><strong>객관식 2.</strong> 64비트 리눅스에서 <code dir="auto">strcmp(a, b)</code> 호출 직전에 브레이크포인트가 걸렸습니다. 정답 문자열을 읽으려면 어떤 명령이 가장 적절한가요? (단, <code dir="auto">b</code>가 정답 문자열)</p>
+<p>① <code dir="auto">x/s $rax</code>
+② <code dir="auto">x/s $rdi</code>
+③ <code dir="auto">x/s $rsi</code>
+④ <code dir="auto">x/gx $rbp</code></p>
+<details><summary>정답 확인</summary>
+<p><strong>정답: ③</strong></p>
+<p>System V AMD64 호출 규약에서 <strong>첫 번째 인자는 RDI</strong>, <strong>두 번째 인자는 RSI</strong> 입니다. <code dir="auto">strcmp(a, b)</code>에서 <code dir="auto">b</code>는 두 번째 인자이므로 <code dir="auto">RSI</code>에 들어갑니다. <code dir="auto">x/s</code> 는 해당 주소를 문자열로 덤프하는 명령이므로 <code dir="auto">x/s $rsi</code> 가 정답입니다.</p>
+</details>
+<p><strong>객관식 3.</strong> GDB에서 <code dir="auto">print x</code> 를 했더니 <code dir="auto">&#x3C;optimized out></code>이 출력되었습니다. 가장 적절한 대처는?</p>
+<p>① <code dir="auto">-O2</code> 옵션으로 컴파일한다
+② <code dir="auto">-O0 -g</code> 옵션으로 다시 컴파일한다
+③ strip 명령으로 심볼을 제거한다
+④ pwndbg를 재설치한다</p>
+<details><summary>정답 확인</summary>
+<p><strong>정답: ②</strong></p>
+<p><code dir="auto">&#x3C;optimized out></code>은 컴파일러 최적화 때문에 변수가 레지스터에만 잠깐 있었다가 사라진 상태입니다. <strong>최적화를 끄고(<code dir="auto">-O0</code>)</strong> <strong>디버그 심볼을 포함(<code dir="auto">-g</code>)</strong> 해서 재컴파일하면 해결됩니다. ①은 문제를 악화시키고, ③은 심볼을 없애서 더 어려워지며, ④는 무관합니다.</p>
+</details>
+<p><strong>서술형 1.</strong> 이번 차시의 크랙미 실습에서, “strcmp에 브레이크포인트를 걸고 RSI 레지스터가 가리키는 메모리를 읽어 비밀번호를 알아냈습니다.” 이 기법이 가능했던 이유를 (1) 함수 호출 규약, (2) 디버거의 역할, (3) 메모리 배치의 관점에서 각각 한 문장씩 설명하세요.</p>
+<details><summary>예시 답안</summary>
+<p><strong>(1) 함수 호출 규약</strong>: System V AMD64 규약에 따라 <code dir="auto">strcmp</code>의 두 번째 인자인 정답 문자열 포인터가 호출 직전 반드시 RSI 레지스터에 적재되기 때문에, RSI 값만 확인하면 정답의 주소를 얻을 수 있습니다.</p>
+<p><strong>(2) 디버거의 역할</strong>: GDB는 프로그램의 실행을 임의 지점에서 멈추고 레지스터·메모리 값을 읽을 수 있는 관찰 권한을 제공하므로, <code dir="auto">strcmp</code> 진입 순간이라는 “결정적 타이밍”에서 RSI와 메모리를 스냅샷처럼 들여다볼 수 있습니다.</p>
+<p><strong>(3) 메모리 배치</strong>: 정답 문자열 <code dir="auto">"pwnd4ybg!"</code>가 소스에 평문 상수로 박혀 있어 컴파일 시 바이너리의 <code dir="auto">.rodata</code> 섹션에 그대로 저장되었기 때문에, 해당 주소(<code dir="auto">0x402008</code>)의 메모리를 문자열 형식으로 읽기만 하면 평문이 그대로 노출됩니다.</p>
+</details>
+<p><strong>자기점검 체크리스트</strong></p>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled> GDB의 <code dir="auto">break</code>, <code dir="auto">run</code>, <code dir="auto">si</code>, <code dir="auto">ni</code>, <code dir="auto">x</code>, <code dir="auto">info</code> 명령을 각각 언제 쓰는지 설명할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> pwndbg 화면에서 레지스터·스택·디스어셈블리 영역을 구분해 읽을 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> 임의의 바이너리에 브레이크포인트를 걸고 레지스터와 메모리를 관찰할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> strcmp 함수의 인자가 RDI와 RSI에 들어온다는 것을 이해했다</li>
+<li class="task-list-item"><input type="checkbox" disabled> “의사의 X-ray처럼 프로그램 속을 들여다본다”는 오늘의 질문에 자신의 언어로 답할 수 있다</li>
+</ul>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-성찰">💭 성찰</h2><a class="sl-anchor-link" href="#-성찰"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “💭 성찰”</span></a></div>
+<p>다음 질문에 한두 문장씩 답해보세요.</p>
+<ul>
+<li>오늘 실습 중 가장 신기했거나 “아하!” 한 순간은 언제였나요?</li>
+<li>printf 디버깅과 비교했을 때 GDB의 가장 큰 장점은 무엇이라고 느꼈나요?</li>
+<li>만약 여러분이 앱을 만드는 개발자라면, 사용자의 비밀번호가 바이너리에 평문으로 박히지 않도록 어떻게 설계하시겠습니까?</li>
+<li>아직 어색하거나 더 연습하고 싶은 명령어는 무엇인가요?</li>
+</ul>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-참고-자료">🔗 참고 자료</h2><a class="sl-anchor-link" href="#-참고-자료"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔗 참고 자료”</span></a></div>
+<div class="link-cards" markdown="">
+<div class="link-card" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="-pwndbg-공식-문서">📎 pwndbg 공식 문서</h4><a class="sl-anchor-link" href="#-pwndbg-공식-문서"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📎 pwndbg 공식 문서”</span></a></div>
+<p>GitHub 저장소의 README와 FEATURES 문서. 오늘 다루지 못한 <code dir="auto">heap</code>, <code dir="auto">ropper</code>, <code dir="auto">p2p</code> 등 고급 명령어가 풍부하게 설명되어 있습니다. →</p>
+</div>
+<div class="link-card" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="-gdb-공식-매뉴얼-sourcewareorg">📎 GDB 공식 매뉴얼 (sourceware.org)<div class="link-card" markdown=""></div></h4><a class="sl-anchor-link" href="#-gdb-공식-매뉴얼-sourcewareorg"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📎 GDB 공식 매뉴얼 (sourceware.org)”</span></a></div>
+<div class="sl-heading-wrapper level-h4"><h4 id="-gdb-공식-매뉴얼-sourcewareorg-1">📎 GDB 공식 매뉴얼 (sourceware.org)</h4><a class="sl-anchor-link" href="#-gdb-공식-매뉴얼-sourcewareorg-1"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📎 GDB 공식 매뉴얼 (sourceware.org)”</span></a></div>
+<p>GNU 공식 GDB 문서. <code dir="auto">x</code> 명령의 모든 포맷, 조건부 브레이크포인트, watchpoint 등 깊이 있는 내용을 찾을 때 레퍼런스로 쓰세요. →</p>
+</div>
+<div class="link-card" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="-beejs-quick-guide-to-gdb">📎 Beej’s Quick Guide to GDB</h4><a class="sl-anchor-link" href="#-beejs-quick-guide-to-gdb"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📎 Beej’s Quick Guide to GDB”</span></a></div>
+<p>분량이 짧고 친절한 입문 가이드. 오늘 배운 내용을 다른 시각으로 복습하고 싶을 때 15분이면 훑을 수 있습니다. →</p>
+</div>
+<div class="link-card" markdown="">
+<div class="sl-heading-wrapper level-h4"><h4 id="-pwncollege---debugging-refresher-모듈">📎 pwn.college - Debugging Refresher 모듈</h4><a class="sl-anchor-link" href="#-pwncollege---debugging-refresher-모듈"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “📎 pwn.college - Debugging Refresher 모듈”</span></a></div>
+<p>ASU에서 운영하는 무료 포너블 학습 플랫폼. 오늘 내용의 연습 문제가 단계별로 제공되어 숙제 대용으로 좋습니다. →</p>
+</div>
+</div>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-복습-과제-선택">🏠 복습 과제 (선택)</h2><a class="sl-anchor-link" href="#-복습-과제-선택"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🏠 복습 과제 (선택)”</span></a></div>
+<p>실력을 굳히고 싶다면 다음 미니 챌린지를 해보세요. 다음 주 수업 전까지 스스로 해결하면 이후 챕터가 훨씬 수월해집니다.</p>
+<p><strong>기초 과제.</strong> 오늘 만든 <code dir="auto">hello</code> 바이너리에 대해 다음을 수행하고, 각 단계에서 관찰한 내용을 한 줄씩 기록하세요.</p>
+<ul>
+<li><code dir="auto">main</code>에 브레이크포인트를 걸고 <code dir="auto">si</code>로 10번 진행한다</li>
+<li>10번째 <code dir="auto">si</code> 직후 RSP, RBP, RIP 값을 기록한다</li>
+<li><code dir="auto">x/10gx $rsp</code> 결과를 기록한다</li>
+</ul>
+<details><summary>힌트</summary>
+<p>pwndbg를 켠 상태면 매번 자동으로 위 세 가지가 화면에 떠서 편합니다. 순정 GDB라면 <code dir="auto">info registers</code> → <code dir="auto">x/10gx $rsp</code> 순서로 손으로 쳐야 합니다.</p>
+</details>
+<p><strong>응용 과제.</strong> <code dir="auto">crackme.c</code>를 수정해 다음 조건을 추가한 후, 여전히 디버거로 비밀번호를 알아낼 수 있는지 확인하세요.</p>
+<ul>
+<li><code dir="auto">secret</code>을 전역 변수가 아닌 지역 변수로 선언 (<code dir="auto">char secret[] = "newpass";</code>)</li>
+<li>이 경우 <code dir="auto">secret</code>의 주소가 <code dir="auto">.rodata</code>가 아니라 어디에 생기는지 관찰</li>
+</ul>
+<details><summary>정답 방향</summary>
+<p>지역 <code dir="auto">char secret[]</code>는 <strong>스택</strong>에 복사됩니다. 그래서 RSI의 주소는 <code dir="auto">0x7fff...</code> 대역(스택)이 됩니다. 같은 <code dir="auto">x/s $rsi</code> 방법으로 여전히 읽을 수 있지만, 주소 자체가 실행할 때마다 달라진다는 것을 확인하게 됩니다(ASLR).</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="c"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">char</span><span style="--0:#D6DEEB;--1:#403F53"> secret</span><span style="--0:#C792EA;--1:#8844AE">[]</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">newpass</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">;</span><span style="--0:#919F9F;--1:#5D6376">   // 스택에 복사본이 만들어짐</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="char secret[] = &#x22;newpass&#x22;;   // 스택에 복사본이 만들어짐"><div></div></button></div></figure></div>
+</details>
+<p><strong>도전 과제.</strong> <code dir="auto">strcmp</code> 대신 직접 만든 비교 함수를 사용하도록 <code dir="auto">crackme.c</code>를 바꾸세요. 그래도 여러분은 비밀번호를 알아낼 수 있나요?</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="c"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">my_cmp</span><span style="--0:#D6DEEB;--1:#403F53">(</span><span style="--0:#C792EA;--1:#8844AE">const</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">char</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">*</span><span style="--1:#403F53"><span style="--0:#D7DBE0">a</span><span style="--0:#D6DEEB">, </span></span><span style="--0:#C792EA;--1:#8844AE">const</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">char</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#7FDBCA;--1:#096E72">*</span><span style="--1:#403F53"><span style="--0:#D7DBE0">b</span><span style="--0:#D6DEEB">) {</span></span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C792EA;--1:#8844AE">for</span><span style="--0:#D6DEEB;--1:#403F53"> (</span><span style="--0:#C792EA;--1:#8844AE">int</span><span style="--0:#D6DEEB;--1:#403F53"> i </span><span style="--0:#C792EA;--1:#8844AE">=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">; ; i</span><span style="--0:#C792EA;--1:#8844AE">++</span><span style="--0:#D6DEEB;--1:#403F53">) {</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#C792EA;--1:#8844AE">if</span><span style="--0:#D6DEEB;--1:#403F53"> (</span><span style="--0:#C5E478;--1:#3B61B0">a</span><span style="--0:#D6DEEB;--1:#403F53">[i] </span><span style="--0:#C792EA;--1:#8844AE">!=</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">b</span><span style="--0:#D6DEEB;--1:#403F53">[i]) </span><span style="--0:#C792EA;--1:#8844AE">return</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">a</span><span style="--0:#D6DEEB;--1:#403F53">[i] </span><span style="--0:#7FDBCA;--1:#096E72">-</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">b</span><span style="--0:#D6DEEB;--1:#403F53">[i];</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#C792EA;--1:#8844AE">if</span><span style="--0:#D6DEEB;--1:#403F53"> (</span><span style="--0:#C5E478;--1:#3B61B0">a</span><span style="--0:#D6DEEB;--1:#403F53">[i] </span><span style="--0:#C792EA;--1:#8844AE">==</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">) </span><span style="--0:#C792EA;--1:#8844AE">return</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">;</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">    </span></span><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="int my_cmp(const char *a, const char *b) {    for (int i = 0; ; i++) {        if (a[i] != b[i]) return a[i] - b[i];        if (a[i] == 0) return 0;    }}"><div></div></button></div></figure></div>
+<details><summary>힌트와 정답 방향</summary>
+<p><code dir="auto">break my_cmp</code>로 브레이크포인트를 걸면 동일한 방식으로 RDI와 RSI를 관찰할 수 있습니다. <strong>핵심 원리는 같습니다</strong> — 함수 호출 규약은 사용자 정의 함수든 라이브러리 함수든 똑같이 적용되기 때문입니다.</p>
+<p>더 나아가, <code dir="auto">my_cmp</code>가 한 바이트씩 비교하는 구조라면 <code dir="auto">ni</code>로 한 단계씩 진행하면서 RAX(비교 결과)의 변화를 관찰해 <strong>한 글자씩 정답을 유추</strong>하는 것도 가능합니다. 이는 나중에 배울 <strong>사이드 채널 공격</strong>의 아주 단순한 형태이기도 합니다.</p>
+</details>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="자기점검">자기점검</h2><a class="sl-anchor-link" href="#자기점검"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “자기점검”</span></a></div>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled> <code dir="auto">break</code>, <code dir="auto">run</code>, <code dir="auto">continue</code>, <code dir="auto">si</code>, <code dir="auto">ni</code>, <code dir="auto">x</code>, <code dir="auto">info</code>의 역할을 각각 한 문장으로 설명할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> <code dir="auto">x/20gx $rsp</code> 명령이 무엇을 출력하는지 설명할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> pwndbg가 순정 GDB와 비교해 가지는 장점을 2가지 이상 말할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> strcmp에 브레이크포인트를 걸고 정답 문자열을 추출하는 절차를 순서대로 떠올릴 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> <code dir="auto">-O0 -g</code> 옵션이 왜 디버깅에 필수적인지 이유를 설명할 수 있다</li>
+<li class="task-list-item"><input type="checkbox" disabled> System V AMD64 호출 규약에서 1-4번째 인자가 어느 레지스터에 담기는지 말할 수 있다</li>
+</ul>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="-다음-차시-미리보기">🔗 다음 차시 미리보기</h2><a class="sl-anchor-link" href="#-다음-차시-미리보기"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only">섹션 제목: “🔗 다음 차시 미리보기”</span></a></div>
+<p><strong>7주차: 스택 프레임의 해부학 — 함수는 메모리에서 어떻게 살다 가는가</strong></p>
+<p>오늘 우리는 “X-ray로 프로그램 속을 보는 법”을 배웠습니다. 그런데 막상 스택을 덤프해보니 의문이 생깁니다. <strong>RBP와 RSP 사이에는 왜 그런 값들이 들어있을까요?</strong> 함수가 호출될 때마다 스택은 어떻게 자라고, 리턴할 때는 어떻게 정리될까요?</p>
+<p>다음 주에는 <strong>함수 프롤로그(prologue)</strong> 와 <strong>에필로그(epilogue)</strong> 를 해부합니다. <code dir="auto">push rbp</code>, <code dir="auto">mov rbp, rsp</code>, <code dir="auto">sub rsp, 0x20</code> — 이 세 줄이 스택 위에 무엇을 그리는지 직접 그려봅니다. 그리고 이 그림을 완전히 이해해야 다음 주부터 <strong>버퍼 오버플로우</strong> 라는 고전적이지만 여전히 강력한 공격 기법에 손을 댈 수 있습니다.</p>
+<blockquote>
+<p><strong>다음 주의 질문</strong>: “만약 함수가 리턴할 주소를 우리가 마음대로 바꿀 수 있다면, 컴퓨터는 다음에 어디로 갈까요?”</p>
+</blockquote> </div> <footer class="sl-flex astro-3yyafb3n"> <div class="meta sl-flex astro-3yyafb3n">   </div> <div class="pagination-links print:hidden astro-u2l5gyhi" dir="ltr"> <a href="/pwnable/chapter05/" rel="prev" class="astro-u2l5gyhi"> <svg aria-hidden="true" class="astro-u2l5gyhi astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg> <span class="astro-u2l5gyhi"> 이전 페이지 <br class="astro-u2l5gyhi"> <span class="link-title astro-u2l5gyhi">5주차: 어셈블리 쓰기 - 함수 호출과 스택 프레임 직접 만들기</span> </span> </a> <a href="/pwnable/chapter07/" rel="next" class="astro-u2l5gyhi"> <svg aria-hidden="true" class="astro-u2l5gyhi astro-c6vsoqas" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg> <span class="astro-u2l5gyhi"> 다음 페이지 <br class="astro-u2l5gyhi"> <span class="link-title astro-u2l5gyhi">7주차: pwntools 기초 - 익스플로잇 자동화의 첫걸음</span> </span> </a> </div>   </footer>  </div> </div>   </main> </div> </div>  </div> </div>  </body></html>
